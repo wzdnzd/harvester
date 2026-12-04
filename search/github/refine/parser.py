@@ -79,7 +79,7 @@ class RegexParser(IRegexParser):
         if pos >= length:
             return None, pos
 
-        # Check for special group prefixes like ?:, ?-i, etc.
+        # Check for special group prefixes like ?:, ?-i, etc
         non_capturing = False
         original_prefix = ""
 

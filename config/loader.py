@@ -358,6 +358,7 @@ class ConfigLoader:
             enabled=data.get("enabled", True),
             provider_type=data.get("provider_type", ""),
             use_api=data.get("use_api", False),
+            recover_links=data.get("recover_links", False),
             stages=stages,
             storage=storage,
             extras=data.get("extras", {}),

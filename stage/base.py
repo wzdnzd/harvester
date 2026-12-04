@@ -262,7 +262,7 @@ class BasePipelineStage(ABC, WorkerManageable):
 
     def is_finished(self) -> bool:
         """Check if stage is finished processing"""
-        # Stage is finished if:
+        # Stage is finished if
         # 1. Queue is empty
         # 2. No workers are actively processing tasks
         return self.queue.empty() and not self._has_active_workers()

@@ -30,13 +30,13 @@ class OpenAILikeProvider(AIBaseProvider):
     def __init__(self, conditions: List[Condition], **kwargs):
         # Extract required parameters without defaults
         name = trim(kwargs.pop("name", ""))
-        base_url = trim(kwargs.pop("base_url", ""))
+        base_urls = kwargs.pop("base_url", [])
         default_model = trim(kwargs.pop("default_model", ""))
 
         # Validate required parameters
         if not name:
             raise ValueError("OpenAILike provider requires 'name' parameter to be specified")
-        if not base_url:
+        if not base_urls:
             raise ValueError(f"OpenAILike provider {name} requires 'base_url' parameter to be specified")
         if not default_model:
             raise ValueError(f"OpenAILike provider {name} requires 'default_model' parameter to be specified")
@@ -54,14 +54,13 @@ class OpenAILikeProvider(AIBaseProvider):
         config.update(
             {
                 "name": name,
-                "base_url": base_url,
                 "default_model": default_model,
             }
         )
 
         super().__init__(
             config["name"],
-            config["base_url"],
+            base_urls,
             config["completion_path"],
             config["model_path"],
             config["default_model"],
@@ -104,7 +103,7 @@ class OpenAILikeProvider(AIBaseProvider):
                         if error_type or "authorization" in error_reason:
                             return CheckResult.fail(ErrorReason.INVALID_KEY)
             except:
-                logger.error(f"Failed to parse response, domain: {self._base_url}, message: {message}")
+                logger.error(f"Failed to parse response, domain: {self._primary_base_url}, message: {message}")
                 return CheckResult.fail(ErrorReason.UNKNOWN)
 
             return CheckResult.success()
@@ -149,10 +148,11 @@ class OpenAILikeProvider(AIBaseProvider):
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available models from OpenAI-like API."""
         headers = self._get_headers(token=token)
-        if not headers or not self._base_url or not self.model_path:
+        base_url = self._resolve_base_url(address)
+        if not headers or not base_url or not self.model_path:
             return []
 
-        url = urllib.parse.urljoin(self._base_url, self.model_path)
+        url = urllib.parse.urljoin(base_url, self.model_path)
         return self._fetch_models(url=url, headers=headers)
 
 

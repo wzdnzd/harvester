@@ -7,7 +7,7 @@ Base provider class for AI service providers.
 import os
 import re
 import urllib.parse
-from typing import Dict, List, Optional, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition, Patterns, ResultStorage
@@ -17,6 +17,18 @@ from tools.logger import get_logger
 from tools.utils import trim
 
 logger = get_logger("provider")
+
+TERMINAL_CHECK_FAILURES = {
+    ErrorReason.NO_QUOTA,
+    ErrorReason.RATE_LIMITED,
+    ErrorReason.NO_MODEL,
+    ErrorReason.NO_ACCESS,
+}
+RETRYABLE_CHECK_FAILURES = {
+    ErrorReason.NETWORK_ERROR,
+    ErrorReason.TIMEOUT,
+    ErrorReason.SERVER_ERROR,
+}
 
 
 def _normalize_path(value: str, strict: bool = True) -> str:
@@ -50,7 +62,10 @@ class AIBaseProvider(IProvider):
         for key, default in defaults.items():
             # Extract value and remove from kwargs
             value = kwargs.pop(key, "")
-            result[key] = trim(value) or default
+            if key == "base_url":
+                result[key] = value or default
+            else:
+                result[key] = trim(value) or default
 
         return result
 
@@ -94,7 +109,7 @@ class AIBaseProvider(IProvider):
     def __init__(
         self,
         name: str,
-        base_url: str,
+        base_urls: List[str],
         completion_path: str,
         model_path: str,
         default_model: str,
@@ -108,12 +123,6 @@ class AIBaseProvider(IProvider):
         default_model = trim(default_model)
         if not default_model:
             raise ValueError("default_model cannot be empty")
-
-        base_url = trim(base_url)
-
-        # see: https://stackoverflow.com/questions/10893374/python-confusions-with-urljoin
-        if base_url and not base_url.endswith("/"):
-            base_url += "/"
 
         # provider name
         self._name = name
@@ -133,8 +142,9 @@ class AIBaseProvider(IProvider):
 
         self._result = ResultStorage(folder=folder, filenames=self.filenames())
 
-        # base url for llm service api
-        self._base_url = base_url
+        # Base URLs are ordered by preference during validation
+        self._ordered_base_urls = base_urls
+        self._primary_base_url = base_urls[0] if base_urls else ""
 
         # path for completion api
         self.completion_path = trim(completion_path).removeprefix("/")
@@ -189,6 +199,8 @@ class AIBaseProvider(IProvider):
 
         if code == 200 and message:
             return CheckResult.success()
+        elif code == 0 or (code == 400 and not message):
+            return CheckResult.fail(ErrorReason.NETWORK_ERROR)
         elif code == 400:
             return CheckResult.fail(ErrorReason.BAD_REQUEST)
         elif code == 401 or re.findall(r"invalid_api_key", message, flags=re.I):
@@ -210,30 +222,74 @@ class AIBaseProvider(IProvider):
     def _get_timeout(self, default: int) -> int:
         return self.extras.get("timeout", max(default, 0))
 
-    def check(self, token: str, address: str = "", endpoint: str = "", model: str = "") -> CheckResult:
-        """Check if token is valid."""
-        url, regex = trim(address), r"^https?://([\w\-_]+\.[\w\-_]+)+"
-        if not url and re.match(regex, self._base_url, flags=re.I):
-            url = urllib.parse.urljoin(self._base_url, self.completion_path)
+    def _resolve_base_url(self, address: str = "") -> str:
+        """Resolve an explicit checked URL or fall back to the first configured URL."""
+        base_url = trim(address) or self._primary_base_url
+        if not base_url:
+            return ""
+        return f"{base_url.rstrip('/')}/"
 
-        if not re.match(regex, url, flags=re.I):
-            logger.error(f"Invalid URL: {url}, skipping check")
+    def _candidate_base_urls(self, address: str = "") -> List[str]:
+        """Return explicit address first, otherwise all configured base URLs."""
+        explicit = trim(address)
+        if explicit:
+            return [explicit]
+        return self._ordered_base_urls.copy()
+
+    def _run_check_candidates(
+        self,
+        address: str,
+        request: Callable[[str], Tuple[int, Optional[str]]],
+    ) -> CheckResult:
+        """Try base URLs in order and stop once the key belongs to a site."""
+        candidates = self._candidate_base_urls(address)
+        if not candidates:
             return CheckResult.fail(ErrorReason.BAD_REQUEST)
 
+        last_result = CheckResult.fail(ErrorReason.BAD_REQUEST)
+        for index, base_url in enumerate(candidates):
+            try:
+                code, message = request(base_url)
+                result = self._judge(code=code, message=message)
+            except Exception as e:
+                logger.warning(f"Check request failed for base URL {base_url}: {e}")
+                result = CheckResult.fail(ErrorReason.SERVER_ERROR)
+
+            if len(self._ordered_base_urls) > 1 and (
+                result.available or result.reason in TERMINAL_CHECK_FAILURES | RETRYABLE_CHECK_FAILURES
+            ):
+                result.base_url = base_url.rstrip("/")
+
+            if result.available or result.reason in TERMINAL_CHECK_FAILURES:
+                return result
+
+            last_result = result
+            if index + 1 < len(candidates):
+                logger.warning(
+                    f"Check failed for base URL {base_url}: {result.reason.value}, trying next base URL"
+                )
+
+        return last_result
+
+    def check(self, token: str, address: str = "", endpoint: str = "", model: str = "") -> CheckResult:
+        """Check if token is valid."""
         headers = self._get_headers(token=token)
         if not headers:
             return CheckResult.fail(ErrorReason.BAD_REQUEST)
 
         model = trim(model) or self._default_model
 
-        code, message = chat(
-            url=url,
-            headers=headers,
-            model=model,
-            retries=self._get_retries(default=2),
-            timeout=self._get_timeout(default=10),
-        )
-        return self._judge(code=code, message=message)
+        def request(base_url: str) -> Tuple[int, Optional[str]]:
+            url = trim(address) or urllib.parse.urljoin(base_url, self.completion_path)
+            return chat(
+                url=url,
+                headers=headers,
+                model=model,
+                retries=self._get_retries(default=2),
+                timeout=self._get_timeout(default=10),
+            )
+
+        return self._run_check_candidates(address=address, request=request)
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available models. Must be implemented by subclasses."""

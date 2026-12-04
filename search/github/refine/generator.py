@@ -244,7 +244,7 @@ class QueryGenerator(IQueryGenerator):
         while i < len(enum_value):
             ch = enum_value[i]
             if ch == "[":
-                # A character class consumes one character.
+                # A character class consumes one character
                 j = i + 1
                 while j < len(enum_value):
                     if enum_value[j] == "\\" and j + 1 < len(enum_value):
@@ -256,7 +256,7 @@ class QueryGenerator(IQueryGenerator):
                 count += 1
                 i = j + 1 if j < len(enum_value) else len(enum_value)
             elif ch == "\\" and i + 1 < len(enum_value):
-                # Escaped literal consumes one character.
+                # Escaped literal consumes one character
                 count += 1
                 i += 2
             else:
@@ -586,7 +586,7 @@ class QueryGenerator(IQueryGenerator):
             if enum_length >= 1:
                 return ""  # No more chars needed
             else:
-                return "?"  # Keep ?
+                return "?"  # Keep the question mark token
 
         elif original_quantifier.startswith("{"):
             # For {n,m}: calculate remaining range
@@ -645,7 +645,7 @@ class QueryGenerator(IQueryGenerator):
     def _preserve_escapes(self, content: str) -> str:
         """Preserve original escape sequences in fixed content."""
         # Don't re-escape already escaped characters
-        # This preserves original escapes like \/, \-, \.
+        # This preserves original escapes such as slash, hyphen, and dot
         return content
 
     def _expand_charset_shortcuts(self, charset_str: str) -> str:

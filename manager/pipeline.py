@@ -317,7 +317,7 @@ class Pipeline(IPipelineStats, StageRegistryMixin, LifecycleManager):
         if not stage:
             return False
 
-        # Stage can stop accepting tasks ONLY when:
+        # Stage can stop accepting tasks ONLY when
         # 1. Own task queue is empty
         # 2. No workers are actively processing tasks
         # 3. All upstream producers are finished (or no upstream producers exist)

@@ -365,9 +365,12 @@ class Service:
     # Model name for AI services
     model: str = ""
 
+    # Base URL selected during validation
+    base_url: str = ""
+
     def __hash__(self) -> int:
         """Hash based on all fields for use in sets and dicts"""
-        return hash((self.address, self.endpoint, self.key, self.model))
+        return hash((self.address, self.base_url, self.endpoint, self.key, self.model))
 
     def __eq__(self, other: object) -> bool:
         """Equality comparison based on all fields"""
@@ -376,6 +379,7 @@ class Service:
 
         return (
             self.address == other.address
+            and self.base_url == other.base_url
             and self.endpoint == other.endpoint
             and self.key == other.key
             and self.model == other.model
@@ -383,16 +387,17 @@ class Service:
 
     def is_valid(self) -> bool:
         """Check if service has minimum required information"""
-        return bool(self.key and (self.address or self.endpoint))
+        return bool(self.key and (self.address or self.base_url or self.endpoint))
 
     def get_identifier(self) -> str:
         """Get unique identifier for this service"""
-        return f"{self.address}:{self.endpoint}:{self.key[:8]}..."
+        return f"{self.base_url or self.address}:{self.endpoint}:{self.key[:8]}..."
 
     def to_dict(self) -> Dict[str, str]:
         """Convert to dictionary for serialization"""
         return {
             "address": self.address,
+            "base_url": self.base_url,
             "endpoint": self.endpoint,
             "key": self.key,
             "model": self.model,
@@ -403,18 +408,21 @@ class Service:
         """Create Service from dictionary"""
         return cls(
             address=data.get("address", ""),
+            base_url=data.get("base_url", ""),
             endpoint=data.get("endpoint", ""),
             key=data.get("key", ""),
             model=data.get("model", ""),
         )
 
     def serialize(self) -> str:
-        if not self.address and not self.endpoint and not self.model:
+        if not self.address and not self.base_url and not self.endpoint and not self.model:
             return self.key
 
         data = {}
         if self.address:
             data["address"] = self.address
+        if self.base_url:
+            data["base_url"] = self.base_url
         if self.endpoint:
             data["endpoint"] = self.endpoint
         if self.key:
@@ -433,6 +441,7 @@ class Service:
             item = json.loads(text)
             return cls(
                 address=item.get("address", ""),
+                base_url=item.get("base_url", ""),
                 endpoint=item.get("endpoint", ""),
                 key=item.get("key", ""),
                 model=item.get("model", ""),
@@ -454,6 +463,7 @@ class CheckResult:
     message: str = ""
     response_time: float = 0.0
     status_code: Optional[int] = None
+    base_url: str = ""
 
     @property
     def ok(self) -> bool:
@@ -500,6 +510,7 @@ class CheckResult:
             "message": self.message,
             "response_time": self.response_time,
             "status_code": self.status_code,
+            "base_url": self.base_url,
         }
 
 

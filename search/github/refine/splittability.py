@@ -215,7 +215,7 @@ class SplittabilityAnalyzer(ISplittabilityAnalyzer):
         if not segments:
             return False
 
-        # Mathematical convergence: if we can enumerate characters from a charset > 1,
+        # Mathematical convergence: if we can enumerate characters from a charset > 1
         # the search space will always reduce when we fix 2-3 positions
         for segment in segments:
             charset_size = len(segment.charset)
@@ -278,7 +278,7 @@ class SplittabilityAnalyzer(ISplittabilityAnalyzer):
         # Calculate the context value - how much fixed content surrounds this segment
         context_value = self._calc_context_value(segment, all_segments)
 
-        # Enumeration benefit is higher when:
+        # Enumeration benefit is higher when
         # 1. There's good context (fixed content around the segment)
         # 2. The charset is not too large
         # 3. We're only enumerating a few positions

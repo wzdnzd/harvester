@@ -14,6 +14,7 @@ from typing import Dict, List, Optional
 
 from core.enums import ErrorReason
 from core.models import CheckResult
+from search.client import chat
 from tools.coordinator import get_user_agent
 from tools.utils import trim
 
@@ -36,8 +37,8 @@ class AzureOpenAIProvider(OpenAILikeProvider):
         )
 
         kwargs["completion_path"] = "/chat/completions"
-        if not trim(kwargs.get("base_url", "")):
-            kwargs["base_url"] = "https://fake.openai.azure.com"
+        if not kwargs.get("base_url"):
+            kwargs["base_url"] = ["https://fake.openai.azure.com/"]
 
         for condition in conditions:
             if not condition or not condition.patterns:
@@ -83,7 +84,7 @@ class AzureOpenAIProvider(OpenAILikeProvider):
     def __generate_address(self, address: str = "", endpoint: str = "", model: str = "") -> str:
         """Generate Azure OpenAI API address."""
         address = trim(address).removesuffix("/")
-        if not re.match(r"^https?://([\w\-_]+\.[\w\-_]+)+", address, flags=re.I):
+        if not address:
             return ""
 
         if re.findall(
@@ -102,20 +103,31 @@ class AzureOpenAIProvider(OpenAILikeProvider):
         if not token:
             return CheckResult.fail(ErrorReason.INVALID_KEY)
 
-        url = self.__generate_address(address=address, endpoint=endpoint, model=model)
-        if not url:
-            return CheckResult.fail(ErrorReason.INVALID_KEY)
+        request_model = trim(endpoint) or trim(model) or self._default_model
 
-        if not model:
-            model = trim(endpoint)
+        def request(base_url: str):
+            url = self.__generate_address(address=base_url, endpoint=endpoint, model=model)
+            if not url:
+                return 400, ""
 
-        return super().check(token=token, address=url, endpoint=endpoint, model=model)
+            headers = self._get_headers(token=token)
+            if not headers:
+                return 400, ""
+
+            return chat(
+                url=url,
+                headers=headers,
+                model=request_model,
+                retries=self._get_retries(default=2),
+                timeout=self._get_timeout(default=10),
+            )
+
+        return self._run_check_candidates(address=address, request=request)
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available Azure OpenAI models."""
-        domain = trim(address).removesuffix("/")
-        if not re.match(r"^https?://([\w\-_]+\.[\w\-_]+)+", domain, flags=re.I):
-            logger.error(f"Invalid domain: {domain}, skipping model listing")
+        domain = self._resolve_base_url(address).removesuffix("/")
+        if not domain:
             return []
 
         headers = self._get_headers(token=token)

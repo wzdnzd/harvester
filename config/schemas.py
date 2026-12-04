@@ -14,7 +14,7 @@ Key Features:
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from urllib.parse import urlparse
 
 from core.enums import LoadBalanceStrategy, PipelineStage
@@ -285,7 +285,7 @@ class PersistenceConfig:
 class ApiConfig:
     """API configuration for a provider"""
 
-    base_url: str = ""
+    base_url: Union[str, List[str]] = field(default_factory=list)
     completion_path: str = ""
     model_path: str = ""
     default_model: str = ""
@@ -294,6 +294,65 @@ class ApiConfig:
     api_version: str = ""
     timeout: int = 30
     retries: int = 3
+
+    def __post_init__(self):
+        """Parse legacy string and new list base_url values."""
+        self.base_url = self._parse_base_urls(self.base_url)
+
+    @staticmethod
+    def _parse_base_urls(value: Union[str, List[str]]) -> List[str]:
+        if value is None:
+            return []
+
+        values = [value] if isinstance(value, str) else value
+        if not isinstance(values, list):
+            raise ValueError("base_url must be a string or a list of strings")
+
+        urls = []
+        seen = set()
+        for item in values:
+            if not isinstance(item, str):
+                raise ValueError("base_url entries must be strings")
+
+            url = item.strip()
+            if not url:
+                continue
+
+            if any(char.isspace() for char in url) or "\\" in url:
+                raise ValueError(f"invalid base_url: {url}")
+
+            try:
+                parsed = urlparse(url)
+            except ValueError as e:
+                raise ValueError(f"invalid base_url: {url} ({e})") from e
+
+            if parsed.scheme.lower() not in {"http", "https"}:
+                raise ValueError(f"base_url must use http or https: {url}")
+            hostname = parsed.hostname
+            if not hostname:
+                raise ValueError(f"base_url must include a host: {url}")
+            if parsed.username or parsed.password:
+                raise ValueError(f"base_url must not include credentials: {url}")
+            if parsed.query or parsed.fragment or "?" in url or "#" in url:
+                raise ValueError(f"base_url must not include query or fragment: {url}")
+            if parsed.netloc.endswith(":"):
+                raise ValueError(f"invalid base_url port: {url}")
+            if ":" not in hostname:
+                host = hostname.rstrip(".")
+                if not host or any(not label for label in host.split(".")):
+                    raise ValueError(f"invalid base_url host: {url}")
+
+            try:
+                parsed.port
+            except ValueError as e:
+                raise ValueError(f"invalid base_url port: {url} ({e})") from e
+
+            normalized = f"{url.rstrip('/')}/"
+            if normalized not in seen:
+                urls.append(normalized)
+                seen.add(normalized)
+
+        return urls
 
 
 @dataclass
@@ -334,6 +393,7 @@ class TaskConfig:
     patterns: Patterns = field(default_factory=Patterns)
     conditions: List[Condition] = field(default_factory=list)
     rate_limit: RateLimitConfig = field(default_factory=RateLimitConfig)
+    recover_links: bool = False
 
 
 @dataclass

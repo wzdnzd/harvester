@@ -323,7 +323,7 @@ class EnumerationOptimizer(IEnumerationOptimizer):
                     else:
                         break
 
-            # Prefer higher segment value first, then shorter segments, longer context, etc.
+            # Prefer higher segment value first, then shorter segments, longer context, etc
             return (-segment_value, length, -context, -before, depth, excess)
 
         suitable = [s for s in strategies if s.queries >= partitions]

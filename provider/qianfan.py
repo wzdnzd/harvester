@@ -25,7 +25,7 @@ class QianFanProvider(OpenAILikeProvider):
             kwargs,
             {
                 "name": "qianfan",
-                "base_url": "https://qianfan.baidubce.com",
+                "base_url": ["https://qianfan.baidubce.com/"],
                 "completion_path": "/v2/chat/completions",
                 "model_path": "/v2/models",
                 "default_model": "ernie-4.0-8k-latest",
@@ -53,16 +53,18 @@ class QianFanProvider(OpenAILikeProvider):
             headers["appid"] = endpoint
 
         model = trim(model) or self._default_model
-        url = urllib.parse.urljoin(self._base_url, self.completion_path)
 
-        code, message = chat(
-            url=url,
-            headers=headers,
-            model=model,
-            retries=self._get_retries(default=2),
-            timeout=self._get_timeout(default=10),
-        )
-        return self._judge(code=code, message=message)
+        def request(base_url: str):
+            url = urllib.parse.urljoin(base_url, self.completion_path)
+            return chat(
+                url=url,
+                headers=headers,
+                model=model,
+                retries=self._get_retries(default=2),
+                timeout=self._get_timeout(default=10),
+            )
+
+        return self._run_check_candidates(address=address, request=request)
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available QianFan models."""
@@ -74,7 +76,7 @@ class QianFanProvider(OpenAILikeProvider):
         if endpoint:
             headers["appid"] = endpoint
 
-        url = urllib.parse.urljoin(self._base_url, self.model_path)
+        url = urllib.parse.urljoin(self._resolve_base_url(address), self.model_path)
         return self._fetch_models(url=url, headers=headers)
 
 

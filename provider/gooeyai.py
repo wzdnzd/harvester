@@ -26,7 +26,7 @@ class GooeyAIProvider(AIBaseProvider):
             kwargs,
             {
                 "name": "gooeyai",
-                "base_url": "https://api.gooey.ai",
+                "base_url": ["https://api.gooey.ai/"],
                 "completion_path": "/v2/google-gpt",
                 "model_path": "",
                 "default_model": "gpt_4_o_mini",
@@ -65,7 +65,6 @@ class GooeyAIProvider(AIBaseProvider):
             return CheckResult.fail(ErrorReason.INVALID_KEY)
 
         model = trim(model) or self._default_model
-        url = urllib.parse.urljoin(self._base_url, self.completion_path)
 
         params = {
             "search_query": "I'm looking for 4 stats that have a negative spin and create FOMO/urgency. and 4 stats that have a positive spin.\n\nI only want stats that focus on how Al can help people, teams and companies be better.\n\nSearch the web for reports created this year. Only cite actual stats from those reports. BE CAREFUL. Give a link to each source after each stat. Preferably use reports from companies like Microsoft, Linkedin, Gartner, PWC, Deloitte, Accenture, BCG, McKinsey.",
@@ -80,14 +79,17 @@ class GooeyAIProvider(AIBaseProvider):
             "response_format_type": "json_object",
         }
 
-        code, message = chat(
-            url=url,
-            headers=headers,
-            params=params,
-            retries=self._get_retries(default=2),
-            timeout=self._get_timeout(default=10),
-        )
-        return self._judge(code=code, message=message)
+        def request(base_url: str):
+            url = urllib.parse.urljoin(base_url, self.completion_path)
+            return chat(
+                url=url,
+                headers=headers,
+                params=params,
+                retries=self._get_retries(default=2),
+                timeout=self._get_timeout(default=10),
+            )
+
+        return self._run_check_candidates(address=address, request=request)
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available GooeyAI models."""

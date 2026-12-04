@@ -17,7 +17,10 @@ class OpenAIProvider(OpenAILikeProvider):
 
     def __init__(self, conditions: List[Condition], **kwargs):
         # Set OpenAI specific defaults
-        self.defaults(kwargs, {"name": "openai", "base_url": "https://api.openai.com", "default_model": "gpt-4o-mini"})
+        self.defaults(
+            kwargs,
+            {"name": "openai", "base_url": ["https://api.openai.com/"], "default_model": "gpt-4o-mini"},
+        )
 
         super().__init__(conditions=conditions, **kwargs)
 

@@ -209,6 +209,7 @@ tasks:
     enabled: true
     provider_type: openai # or openai_like
     use_api: false
+    recover_links: false # Recover and re-crawl links from the previous run
     stages:
       search: true
       gather: true
@@ -216,6 +217,10 @@ tasks:
       inspect: true
     api:
       base_url: https://api.openai.com
+      # base_url also accepts a list for providers with multiple regional endpoints
+      # base_url:
+      #   - https://api.openai.com
+      #   - https://api-intl.example.com
       completion_path: /v1/chat/completions
       model_path: /v1/models
       default_model: gpt-4o-mini

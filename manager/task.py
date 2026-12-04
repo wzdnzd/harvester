@@ -109,7 +109,10 @@ class ProviderFactory:
 
         # Only add non-empty parameters
         for key, value in params.items():
-            if trim(value):
+            if key == "base_url":
+                if value:
+                    kwargs[key] = value
+            elif trim(value):
                 kwargs[key] = value
 
         if trim(api_config.auth_key):
@@ -265,8 +268,10 @@ class TaskManager(LifecycleManager, TaskDataProvider):
         # 3. Filter recovered tasks by stage configuration
         undo_tasks = self._filter_recovery(recoverd_tasks)
 
-        # 4. Recover result file tasks (material.txt, links.txt) and invalid keys
-        old_tasks = self.pipeline.result_manager.recover_all_tasks()
+        # 4. Recover result file tasks (material.txt) and invalid keys
+        # LINKS recovery is opt-in per provider because re-crawling old links is usually unnecessary
+        recover_links = {name: config.recover_links for name, config in self.pipeline.task_configs.items()}
+        old_tasks = self.pipeline.result_manager.recover_all_tasks(recover_links=recover_links)
 
         # 5. Add recovered tasks to appropriate queues
         recovery_info = TaskRecoveryInfo(

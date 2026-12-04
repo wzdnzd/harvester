@@ -36,7 +36,7 @@ class AnthropicProvider(AIBaseProvider):
             kwargs,
             {
                 "name": "anthropic",
-                "base_url": "https://api.anthropic.com",
+                "base_url": ["https://api.anthropic.com/"],
                 "completion_path": "/v1/messages",
                 "model_path": "/v1/models",
                 "default_model": "claude-sonnet-4-20250514",
@@ -203,12 +203,11 @@ class AnthropicProvider(AIBaseProvider):
         if not headers or not self.model_path:
             return []
 
-        base_url = trim(address) or self._base_url
-        if not re.match(r"^https?://([\w\-_]+\.[\w\-_]+)+", base_url, flags=re.I):
-            logger.error(f"Invalid domain: {base_url}, skipping model listing")
+        base_url = self._resolve_base_url(address)
+        if not base_url:
             return []
 
-        url = urllib.parse.urljoin(base_url.removesuffix("/") + "/", self.model_path)
+        url = urllib.parse.urljoin(base_url, self.model_path)
         return self._fetch_models(url=url, headers=headers)
 
 

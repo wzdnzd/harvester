@@ -32,7 +32,7 @@ class GeminiProvider(AIBaseProvider):
             kwargs,
             {
                 "name": "gemini",
-                "base_url": "https://generativelanguage.googleapis.com",
+                "base_url": ["https://generativelanguage.googleapis.com/"],
                 "completion_path": "/v1beta/models",
                 "model_path": "/v1beta/models",
                 "default_model": "gemini-2.5-pro",
@@ -81,17 +81,19 @@ class GeminiProvider(AIBaseProvider):
             return CheckResult.fail(ErrorReason.INVALID_KEY)
 
         model = trim(model) or self._default_model
-        url = f"{urllib.parse.urljoin(self._base_url, self.completion_path)}/{model}:generateContent?key={token}"
-
         params = {"contents": [{"role": "user", "parts": [{"text": DEFAULT_QUESTION}]}]}
-        code, message = chat(
-            url=url,
-            headers=self._get_headers(token=token),
-            params=params,
-            retries=self._get_retries(default=2),
-            timeout=self._get_timeout(default=10),
-        )
-        return self._judge(code=code, message=message)
+
+        def request(base_url: str):
+            url = f"{urllib.parse.urljoin(base_url, self.completion_path)}/{model}:generateContent?key={token}"
+            return chat(
+                url=url,
+                headers=self._get_headers(token=token),
+                params=params,
+                retries=self._get_retries(default=2),
+                timeout=self._get_timeout(default=10),
+            )
+
+        return self._run_check_candidates(address=address, request=request)
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available Gemini models."""
@@ -99,7 +101,7 @@ class GeminiProvider(AIBaseProvider):
         if not token:
             return []
 
-        url = urllib.parse.urljoin(self._base_url, self.model_path) + f"?key={token}"
+        url = urllib.parse.urljoin(self._resolve_base_url(address), self.model_path) + f"?key={token}"
         content = http_get(url=url, headers=self._get_headers(token=token), interval=1)
         if not content:
             return []

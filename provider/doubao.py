@@ -23,7 +23,7 @@ class DoubaoProvider(OpenAILikeProvider):
             kwargs,
             {
                 "name": "doubao",
-                "base_url": "https://ark.cn-beijing.volces.com",
+                "base_url": ["https://ark.cn-beijing.volces.com/"],
                 "completion_path": "/api/v3/chat/completions",
                 "model_path": "/api/v3/models",
                 "default_model": "doubao-pro-32k",

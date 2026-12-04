@@ -671,7 +671,12 @@ sequenceDiagram
          tasks:
            - name: "provider_name"
              api:
+               # 单个地址继续兼容旧配置
                base_url: "https://api.example.com"
+               # 也可以按顺序提供多个地址，检查时命中第一个可用站点后停止
+               # base_url:
+               #   - "https://api.example.com"
+               #   - "https://api-intl.example.com"
                completion_path: "/v1/chat/completions"
                default_model: "model-name"
              patterns:
@@ -698,6 +703,7 @@ sequenceDiagram
    - **`patterns.key_pattern`**: 识别有效API密钥的正则表达式模式
    - **`conditions`**: 用于查找潜在密钥的搜索查询
    - **`stages`**: 启用/禁用特定的处理阶段
+   - **`recover_links`**: 启动时是否恢复旧的 `links.txt` 并重新采集，默认 `false`
    - **`extras.directory`**: 结果的自定义输出目录
 
 3. **运行**

@@ -696,6 +696,7 @@ The system features a sophisticated **Query Optimization Engine** with mathemati
    - **`patterns.key_pattern`**: Regex pattern to identify valid API keys
    - **`conditions`**: Search queries to find potential keys
    - **`stages`**: Enable/disable specific processing stages
+   - **`recover_links`**: Recover and re-crawl links from the previous run, defaults to `false`
    - **`extras.directory`**: Custom output directory for results
 
 3. **Running**

@@ -443,7 +443,7 @@ class ResultManager:
 
         return len(seen_items)
 
-    def recover_tasks(self) -> RecoveredTasks:
+    def recover_tasks(self, recover_links: bool = False) -> RecoveredTasks:
         """Recover tasks from existing result files and NDJSON shards.
 
         Supports recovery of:
@@ -451,13 +451,22 @@ class ResultManager:
         - check_tasks from MATERIAL data
         - invalid_keys from INVALID data
 
+        Args:
+            recover_links: Whether to recover acquisition tasks from LINKS data
+
         Returns:
             RecoveredTasks with all recovered data
         """
         recovered = RecoveredTasks()
 
-        # Recover acquisition tasks from LINKS
-        links_count = self._recover_result_type(ResultType.LINKS, recovered.acquisition, self._process_links_data)
+        # Recover acquisition tasks from LINKS only when explicitly enabled
+        if recover_links:
+            links_count = self._recover_result_type(
+                ResultType.LINKS, recovered.acquisition, self._process_links_data
+            )
+        else:
+            links_count = 0
+            logger.debug(f"Skipped LINKS recovery for {self.name}")
 
         # Recover check tasks from MATERIAL
         material_count = self._recover_result_type(ResultType.MATERIAL, recovered.check, self._process_service_data)
@@ -691,14 +700,19 @@ class MultiResultManager:
                 stats[provider] = manager.get_stats()
         return stats
 
-    def recover_all_tasks(self) -> AllRecoveredTasks:
-        """Recover tasks from all providers' result files"""
+    def recover_all_tasks(self, recover_links: Optional[Dict[str, bool]] = None) -> AllRecoveredTasks:
+        """Recover tasks from all provider result files.
+
+        Args:
+            recover_links: Provider names mapped to whether LINKS recovery is enabled.
+        """
         all_recovered = AllRecoveredTasks()
+        recover_links = recover_links or {}
 
         for name in self.providers.keys():
             try:
                 manager = self.get_manager(name)
-                recovered = manager.recover_tasks()
+                recovered = manager.recover_tasks(recover_links=recover_links.get(name, False))
                 all_recovered.add_provider(name, recovered)
             except Exception as e:
                 logger.error(f"Failed to recover tasks for {name}: {e}")

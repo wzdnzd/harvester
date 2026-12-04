@@ -30,7 +30,7 @@ class VertexProvider(AIBaseProvider):
             kwargs,
             {
                 "name": "vertex",
-                "base_url": "https://aiplatform.googleapis.com",
+                "base_url": ["https://aiplatform.googleapis.com/"],
                 "completion_path": "/v1/projects/{project}/locations/{location}/publishers/{publisher}/models/{model}:predict",
                 "model_path": "/v1/projects/{project}/locations/{location}/models",
                 "default_model": "gemini-2.5-pro",

@@ -36,7 +36,7 @@ class BedrockProvider(AIBaseProvider):
             kwargs,
             {
                 "name": "bedrock",
-                "base_url": "https://bedrock-runtime.us-east-1.amazonaws.com",
+                "base_url": ["https://bedrock-runtime.us-east-1.amazonaws.com/"],
                 "completion_path": "/model/{model-id}/invoke",
                 "model_path": "/foundation-models",
                 "default_model": "anthropic.claude-3-7-sonnet-20250219-v1:0",

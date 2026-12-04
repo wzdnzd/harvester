@@ -35,7 +35,7 @@ class StabilityAIProvider(AIBaseProvider):
             kwargs,
             {
                 "name": "stabilityai",
-                "base_url": "https://api.stability.ai",
+                "base_url": ["https://api.stability.ai/"],
                 "completion_path": "/v2beta/stable-image/generate",
                 "model_path": "",
                 "default_model": "core",
@@ -128,11 +128,13 @@ class StabilityAIProvider(AIBaseProvider):
             return CheckResult.fail(ErrorReason.INVALID_KEY)
 
         model = trim(model) or self._default_model
-        url = f"{urllib.parse.urljoin(self._base_url, self.completion_path)}/{model}"
         fields = {"prompt": "Lighthouse on a cliff overlooking the ocean", "aspect_ratio": "3:2"}
 
-        code, message = post_multipart(url=url, token=token, fields=fields, retries=self._get_retries(default=3))
-        return self._judge(code=code, message=message)
+        def request(base_url: str):
+            url = f"{urllib.parse.urljoin(base_url, self.completion_path)}/{model}"
+            return post_multipart(url=url, token=token, fields=fields, retries=self._get_retries(default=3))
+
+        return self._run_check_candidates(address=address, request=request)
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available StabilityAI models."""

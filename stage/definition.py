@@ -429,6 +429,9 @@ class CheckStage(BasePipelineStage):
                 model=task.service.model,
             )
 
+            if result.base_url:
+                task.service.base_url = result.base_url
+
             # Report rate limit success
             self.resources.limiter.report_result(service_type, True)
 
@@ -453,6 +456,9 @@ class CheckStage(BasePipelineStage):
                     ErrorReason.RATE_LIMITED,
                     ErrorReason.NO_MODEL,
                     ErrorReason.NO_ACCESS,
+                    ErrorReason.NETWORK_ERROR,
+                    ErrorReason.TIMEOUT,
+                    ErrorReason.SERVER_ERROR,
                 ]:
                     output.add_result(task.provider, ResultType.WAIT_CHECK.value, [task.service])
 
@@ -486,7 +492,8 @@ class InspectStage(BasePipelineStage):
         inspect_task = task if isinstance(task, InspectTask) else None
         if inspect_task and inspect_task.service:
             service = inspect_task.service
-            return f"{PipelineStage.INSPECT.value}:{task.provider}:{service.key}:{service.address}"
+            address = service.base_url or service.address
+            return f"{PipelineStage.INSPECT.value}:{task.provider}:{service.key}:{address}"
 
         return f"{PipelineStage.INSPECT.value}:{task.provider}:unknown"
 
@@ -509,7 +516,9 @@ class InspectStage(BasePipelineStage):
 
             # Get model list
             models = provider.inspect(
-                token=task.service.key, address=task.service.address, endpoint=task.service.endpoint
+                token=task.service.key,
+                address=task.service.base_url or task.service.address,
+                endpoint=task.service.endpoint,
             )
 
             # Create output object
