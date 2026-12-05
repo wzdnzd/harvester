@@ -429,7 +429,7 @@ class ResultManager:
                         # Links are stored as plain URLs
                         if line.startswith("http"):
                             processed_item = line
-                    elif result_type in (ResultType.MATERIAL, ResultType.INVALID):
+                    elif result_type in (ResultType.MATERIAL, ResultType.INVALID, ResultType.VALID):
                         # Services are stored as serialized objects or plain keys
                         service = self._deserialize_service(line)
                         if service:
@@ -448,7 +448,7 @@ class ResultManager:
 
         Supports recovery of:
         - acquisition_tasks from LINKS data
-        - check_tasks from MATERIAL data
+        - check_tasks from MATERIAL and VALID data
         - invalid_keys from INVALID data
 
         Args:
@@ -468,8 +468,10 @@ class ResultManager:
             links_count = 0
             logger.debug(f"Skipped LINKS recovery for {self.name}")
 
-        # Recover check tasks from MATERIAL
+        # Recover check tasks from MATERIAL and previously validated keys
         material_count = self._recover_result_type(ResultType.MATERIAL, recovered.check, self._process_service_data)
+        valid_count = self._recover_result_type(ResultType.VALID, recovered.check, self._process_service_data)
+        recovered.check = list(dict.fromkeys(recovered.check))
 
         # Recover invalid keys from INVALID (using a temporary list then converting to set)
         invalid_list = []
@@ -480,11 +482,12 @@ class ResultManager:
             recovered.invalid.update(invalid_list)
 
         # Log recovery summary
-        if links_count > 0 or material_count > 0 or invalid_count > 0:
+        if links_count > 0 or material_count > 0 or valid_count > 0 or invalid_count > 0:
             logger.info(
                 f"Recovery completed for {self.name}: "
                 f"{links_count} acquisition tasks, "
-                f"{material_count} check tasks, "
+                f"{len(recovered.check)} check tasks "
+                f"({material_count} material, {valid_count} valid), "
                 f"{invalid_count} invalid keys"
             )
         else:

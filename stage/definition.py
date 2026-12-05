@@ -107,6 +107,7 @@ class SearchStage(BasePipelineStage):
                     output.add_task(check_task, PipelineStage.CHECK.value)
 
                 if keys:
+                    output.add_result(task.provider, ResultType.MATERIAL.value, keys)
                     logger.info(
                         f"[{self.name}] extracted {len(keys)} keys from search content, provider: {task.provider}"
                     )
