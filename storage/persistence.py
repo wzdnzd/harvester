@@ -429,7 +429,13 @@ class ResultManager:
                         # Links are stored as plain URLs
                         if line.startswith("http"):
                             processed_item = line
-                    elif result_type in (ResultType.MATERIAL, ResultType.INVALID, ResultType.VALID):
+                    elif result_type in (
+                        ResultType.MATERIAL,
+                        ResultType.NO_QUOTA,
+                        ResultType.WAIT_CHECK,
+                        ResultType.INVALID,
+                        ResultType.VALID,
+                    ):
                         # Services are stored as serialized objects or plain keys
                         service = self._deserialize_service(line)
                         if service:
@@ -448,7 +454,7 @@ class ResultManager:
 
         Supports recovery of:
         - acquisition_tasks from LINKS data
-        - check_tasks from MATERIAL and VALID data
+        - check_tasks from MATERIAL, NO_QUOTA, WAIT_CHECK, and VALID data
         - invalid_keys from INVALID data
 
         Args:
@@ -461,19 +467,20 @@ class ResultManager:
 
         # Recover acquisition tasks from LINKS only when explicitly enabled
         if recover_links:
-            links_count = self._recover_result_type(
-                ResultType.LINKS, recovered.acquisition, self._process_links_data
-            )
+            links_count = self._recover_result_type(ResultType.LINKS, recovered.acquisition, self._process_links_data)
         else:
             links_count = 0
             logger.debug(f"Skipped LINKS recovery for {self.name}")
 
-        # Recover check tasks from MATERIAL and previously validated keys
+        # Recover check tasks from MATERIAL, NO_QUOTA, WAIT_CHECK, and previously validated keys
+        # NO_QUOTA / WAIT_CHECK keys are normally in MATERIAL, but externally added keys may exist only in their respective result files
         material_count = self._recover_result_type(ResultType.MATERIAL, recovered.check, self._process_service_data)
+        no_quota_count = self._recover_result_type(ResultType.NO_QUOTA, recovered.check, self._process_service_data)
+        wait_check_count = self._recover_result_type(ResultType.WAIT_CHECK, recovered.check, self._process_service_data)
         valid_count = self._recover_result_type(ResultType.VALID, recovered.check, self._process_service_data)
         recovered.check = list(dict.fromkeys(recovered.check))
 
-        # Recover invalid keys from INVALID (using a temporary list then converting to set)
+        # Recover invalid keys from INVALID
         invalid_list = []
         invalid_count = self._recover_result_type(ResultType.INVALID, invalid_list, self._process_service_data)
 
@@ -482,12 +489,20 @@ class ResultManager:
             recovered.invalid.update(invalid_list)
 
         # Log recovery summary
-        if links_count > 0 or material_count > 0 or valid_count > 0 or invalid_count > 0:
+        if (
+            links_count > 0
+            or material_count > 0
+            or no_quota_count > 0
+            or wait_check_count > 0
+            or valid_count > 0
+            or invalid_count > 0
+        ):
             logger.info(
                 f"Recovery completed for {self.name}: "
                 f"{links_count} acquisition tasks, "
                 f"{len(recovered.check)} check tasks "
-                f"({material_count} material, {valid_count} valid), "
+                f"({material_count} material, {no_quota_count} no_quota, "
+                f"{wait_check_count} wait_check, {valid_count} valid), "
                 f"{invalid_count} invalid keys"
             )
         else:
