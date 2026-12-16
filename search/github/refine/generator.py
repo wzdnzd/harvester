@@ -8,7 +8,7 @@ import itertools
 import math
 from typing import List, Set
 
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .segment import (
     CharClassSegment,
@@ -20,7 +20,7 @@ from .segment import (
 )
 from .types import IQueryGenerator
 
-logger = get_logger("refine")
+logger = get_logger(LogCategory.REFINE)
 
 
 class QueryGenerator(IQueryGenerator):

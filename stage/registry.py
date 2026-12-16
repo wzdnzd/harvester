@@ -8,11 +8,11 @@ Provides registration, discovery, and metadata management for pipeline stages.
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Type
 
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .base import BasePipelineStage
 
-logger = get_logger("stage")
+logger = get_logger(LogCategory.STAGE)
 
 
 @dataclass

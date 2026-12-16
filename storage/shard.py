@@ -10,11 +10,11 @@ import time
 from typing import Any, Dict, List, Optional
 
 from state.models import PersistenceMetrics
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .atomic import AtomicFileWriter, _exclusive_file_lock
 
-logger = get_logger("storage")
+logger = get_logger(LogCategory.STORAGE)
 
 
 class NDJSONShardWriter:

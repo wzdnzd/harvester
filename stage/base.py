@@ -29,11 +29,11 @@ from core.enums import PipelineStage
 from core.metrics import StageMetrics
 from core.models import ProviderTask
 from core.types import IAuthProvider, IProvider
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 from tools.ratelimit import RateLimiter
 from tools.retry import ExponentialBackoff, RetryPolicy
 
-logger = get_logger("stage")
+logger = get_logger(LogCategory.STAGE)
 
 
 @dataclass

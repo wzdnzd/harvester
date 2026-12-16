@@ -8,12 +8,12 @@ import itertools
 import math
 from typing import List, Tuple
 
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .segment import CharClassSegment
 from .types import IOptimizationStrategy
 
-logger = get_logger("refine")
+logger = get_logger(LogCategory.REFINE)
 
 
 class GreedyStrategy(IOptimizationStrategy):

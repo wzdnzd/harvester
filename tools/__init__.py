@@ -30,7 +30,7 @@ from .coordinator import (
     update_user_agents,
 )
 from .credential import Credentials
-from .logger import Logger, get_logger
+from .logger import LogCategory, Logger, get_logger
 
 # Regex patterns for performance
 from .patterns import (
@@ -38,6 +38,7 @@ from .patterns import (
     extract_github_query_pattern,
     redact_api_key,
     redact_api_keys_in_text,
+    redact_sensitive_data,
 )
 
 # Rate limiting tools
@@ -74,6 +75,7 @@ __all__ = [
     "extract_github_query_pattern",
     "redact_api_key",
     "redact_api_keys_in_text",
+    "redact_sensitive_data",
     # Coordinator and resource management
     "ResourceManager",
     "get_credential",
@@ -88,6 +90,7 @@ __all__ = [
     # Credentials
     "Credentials",
     # Logging
+    "LogCategory",
     "Logger",
     "get_logger",
     # Rate limiting

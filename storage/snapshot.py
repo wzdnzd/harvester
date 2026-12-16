@@ -6,11 +6,11 @@ import json
 import os
 from typing import List
 
-from tools.logger import get_logger, log_aggregated_error
+from tools.logger import LogCategory, get_logger, log_aggregated_error
 
 from .atomic import repair_trailing_partial
 
-logger = get_logger("storage")
+logger = get_logger(LogCategory.STORAGE)
 
 
 class SnapshotManager:

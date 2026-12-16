@@ -16,9 +16,9 @@ from core.models import (
     SearchTask,
     Service,
 )
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
-logger = get_logger("stage")
+logger = get_logger(LogCategory.STAGE)
 
 
 class TaskFactory:

@@ -13,12 +13,12 @@ from typing import Any, Dict, Optional
 
 from constant.monitoring import COLLECTOR_CACHE_TTL, CacheConfig
 from core.enums import SystemState
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .models import CacheStats, IMonitorProvider, SystemStatus
 from .types import IStatusCollector
 
-logger = get_logger("state")
+logger = get_logger(LogCategory.STATE)
 
 
 class StatusCollector(IStatusCollector):

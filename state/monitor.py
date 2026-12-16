@@ -15,7 +15,7 @@ from config.schemas import MonitoringConfig
 from constant.monitoring import MONITORING_THRESHOLDS, AlertConfig
 from constant.system import ALERT_COOLDOWN_SECONDS
 from core.enums import AlertKeyType
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .enums import AlertLevel
 from .models import (
@@ -29,7 +29,7 @@ from .models import (
     SystemStatus,
 )
 
-logger = get_logger("state")
+logger = get_logger(LogCategory.STATE)
 
 
 class AlertManager:

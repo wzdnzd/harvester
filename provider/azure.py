@@ -5,21 +5,19 @@ Azure OpenAI provider implementation.
 """
 
 import re
-
-from core.models import Condition
-from tools.logger import get_logger
-
-logger = get_logger("provider")
 from typing import Dict, List, Optional
 
 from core.enums import ErrorReason
-from core.models import CheckResult
-from search.client import chat
+from core.models import CheckResult, Condition
 from tools.coordinator import get_user_agent
+from tools.logger import LogCategory, get_logger
 from tools.utils import trim
 
+from .probe import chat
 from .openai_like import OpenAILikeProvider
 from .registry import register_provider
+
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class AzureOpenAIProvider(OpenAILikeProvider):

@@ -9,7 +9,7 @@ import threading
 from typing import List, Optional
 
 from constant.search import ALLOWED_OPERATORS, POPULAR_LANGUAGES, SIZE_RANGES
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 from tools.patterns import extract_github_query_pattern
 from tools.utils import handle_exceptions
 
@@ -26,7 +26,7 @@ from .types import (
     ISplittabilityAnalyzer,
 )
 
-logger = get_logger("refine")
+logger = get_logger(LogCategory.REFINE)
 
 _instance: Optional["RefineEngine"] = None
 _lock = threading.Lock()
@@ -279,7 +279,11 @@ class RefineEngine:
 
         return list(queries)
 
-    @handle_exceptions(default_result={"parseable": False, "error": "Analysis failed"}, log_level="warning")
+    @handle_exceptions(
+        default_result={"parseable": False, "error": "Analysis failed"},
+        log_level="warning",
+        logger=logger,
+    )
     def analyze_pattern(self, pattern: str) -> dict:
         """Analyze pattern and return detailed information."""
         segments = self.parser.parse(pattern)

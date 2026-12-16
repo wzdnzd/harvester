@@ -7,7 +7,7 @@ import math
 import re
 from typing import List, Tuple
 
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .segment import (
     CharClassSegment,
@@ -18,7 +18,7 @@ from .segment import (
 )
 from .types import ISplittabilityAnalyzer
 
-logger = get_logger("refine")
+logger = get_logger(LogCategory.REFINE)
 
 
 class SplittabilityAnalyzer(ISplittabilityAnalyzer):

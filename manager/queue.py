@@ -29,11 +29,11 @@ from stage.factory import TaskFactory
 from state.models import QueueStateMetrics
 from storage.atomic import AtomicFileWriter
 from storage.persistence import MultiResultManager
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .base import PeriodicTaskManager
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 @dataclass

@@ -14,9 +14,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable, Generic, Optional, TypeVar
 
-from .logger import get_logger
+from .logger import LogCategory, get_logger
 
-logger = get_logger("resources")
+logger = get_logger(LogCategory.RESOURCES)
 
 T = TypeVar("T")
 

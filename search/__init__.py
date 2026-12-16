@@ -6,14 +6,12 @@ Advanced search engine with adaptive query refinement for GitHub code search.
 
 # Explicit re-exports for stable public API
 from .client import (
-    chat,
     collect,
     estimate_web_total,
     extract,
     get_github_client,
     get_github_stats,
     get_total_num,
-    http_get,
     init_github_client,
     log_github_stats,
     search_api_with_count,
@@ -24,14 +22,12 @@ from .client import (
 )
 
 __all__ = [
-    "chat",
     "collect",
     "estimate_web_total",
     "extract",
     "get_github_client",
     "get_github_stats",
     "get_total_num",
-    "http_get",
     "init_github_client",
     "log_github_stats",
     "search_api_with_count",

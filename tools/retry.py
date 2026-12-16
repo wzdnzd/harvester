@@ -23,9 +23,9 @@ import time
 from abc import ABC, abstractmethod
 from typing import Callable, Tuple, Type
 
-from .logger import get_logger
+from .logger import LogCategory, get_logger
 
-logger = get_logger("retry")
+logger = get_logger(LogCategory.RETRY)
 
 
 # ============================================================================

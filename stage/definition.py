@@ -31,7 +31,7 @@ from core.models import (
 from core.types import IProvider
 from search import client
 from search.github.refine.engine import RefineEngine
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 from tools.state import GithubCredentialLimited
 from tools.utils import get_service_name, handle_exceptions
 
@@ -39,7 +39,7 @@ from .base import BasePipelineStage, OutputHandler, StageOutput, StageResources
 from .factory import TaskFactory
 from .registry import register_stage
 
-logger = get_logger("stage")
+logger = get_logger(LogCategory.STAGE)
 
 
 @register_stage(
@@ -296,7 +296,7 @@ class SearchStage(BasePipelineStage):
 
         return page_tasks
 
-    @handle_exceptions(default_result=[], log_level="error")
+    @handle_exceptions(default_result=[], log_level="error", logger=logger)
     def _extract_keys_from_content(self, content: str, task: SearchTask) -> List[Service]:
         """Extract keys directly from search content"""
         services = client.collect(

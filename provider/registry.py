@@ -9,9 +9,9 @@ from typing import Dict, List, Type
 
 from core.models import Condition
 from core.types import IProvider
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
-logger = get_logger("registry")
+logger = get_logger(LogCategory.REGISTRY)
 
 
 class ProviderRegistry:

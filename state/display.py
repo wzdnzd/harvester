@@ -11,12 +11,12 @@ from typing import List
 
 from config import get_config
 from config.schemas import DisplayContextConfig
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .enums import AlertLevel, DisplayMode, StatusContext
 from .models import SystemStatus
 
-logger = get_logger("state")
+logger = get_logger(LogCategory.STATE)
 
 
 def get_display_config(context: StatusContext, mode: DisplayMode, **overrides) -> DisplayContextConfig:

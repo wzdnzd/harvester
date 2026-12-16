@@ -25,11 +25,11 @@ from constant.system import (
 from core.enums import PipelineStage
 from stage.base import WorkerManageable
 from state.models import StageWorkerStatus, WorkerMetrics, WorkerStatus
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .base import ConditionalTaskManager
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 class ScalingStrategy(ABC):

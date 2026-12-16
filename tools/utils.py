@@ -5,20 +5,23 @@ Utility functions for the search engine.
 """
 
 import functools
+import logging
 import re
 import traceback
 from typing import Any, Callable, TypeVar
 
 from constant.system import PROVIDER_SERVICE_PREFIX
 
-from .logger import get_logger
-
-logger = get_logger("tools")
 F = TypeVar("F", bound=Callable[..., Any])
 
 
 def handle_exceptions(
-    default_result: Any = None, log_level: str = "error", reraise: bool = False, exception_types: tuple = (Exception,)
+    default_result: Any = None,
+    log_level: str = "error",
+    reraise: bool = False,
+    exception_types: tuple = (Exception,),
+    *,
+    logger: logging.Logger,
 ) -> Callable[[F], F]:
     """Decorator for consistent exception handling.
 
@@ -27,6 +30,7 @@ def handle_exceptions(
         log_level: Logging level (debug, info, warning, error, critical)
         reraise: Whether to reraise the exception after logging
         exception_types: Tuple of exception types to catch
+        logger: Logger that owns the decorated operation's log category
 
     Returns:
         Decorated function with exception handling

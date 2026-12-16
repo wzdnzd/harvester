@@ -14,9 +14,9 @@ from typing import Dict, Optional
 from constant.system import SERVICE_TYPE_GITHUB_API
 from core.models import RateLimitConfig, TokenBucket
 
-from .logger import get_logger
+from .logger import LogCategory, get_logger
 
-logger = get_logger("tools")
+logger = get_logger(LogCategory.TOOLS)
 
 
 @dataclass

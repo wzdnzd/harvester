@@ -11,7 +11,6 @@ import signal
 import sys
 import threading
 import time
-import traceback
 from pathlib import Path
 from typing import Any, List, Optional
 
@@ -36,10 +35,10 @@ from state.enums import DisplayMode, StatusContext
 from state.models import ApplicationStatus, WorkerMetrics
 from state.monitor import ProviderMonitoring, create_monitoring
 from tools.coordinator import init_managers
-from tools.logger import flush_logs, get_logger, init_logging
+from tools.logger import LogCategory, flush_logs, get_logger, init_logging
 from tools.utils import handle_exceptions
 
-logger = get_logger("main")
+logger = get_logger(LogCategory.MAIN)
 
 
 class HarvesterApp:
@@ -219,8 +218,7 @@ class HarvesterApp:
             self.shutdown_event.set()
             return False
         except Exception as e:
-            logger.error(f"Application error: {e}")
-            traceback.print_exc()
+            logger.exception(f"Application error: {e}")
             return False
         finally:
             self._graceful_shutdown()
@@ -376,7 +374,7 @@ class HarvesterApp:
         signal.signal(signal.SIGTERM, signal_handler)
 
 
-@handle_exceptions(default_result=False, log_level="error")
+@handle_exceptions(default_result=False, log_level="error", logger=logger)
 def validate_config(config_path: str) -> bool:
     """Validate configuration file exists and is readable"""
     config_file = Path(config_path)
@@ -398,7 +396,7 @@ def validate_config(config_path: str) -> bool:
         return False
 
 
-@handle_exceptions(default_result=False, log_level="error")
+@handle_exceptions(default_result=False, log_level="error", logger=logger)
 def create_sample_config(output_path: str = DEFAULT_CONFIG_FILE) -> bool:
     """Create a sample configuration file using default configuration"""
     # Get default configuration
@@ -525,8 +523,7 @@ Examples:
         logger.info("🛑 Shutdown requested by user")
 
     except Exception as e:
-        logger.error(f"Application error: {e}")
-        traceback.print_exc()
+        logger.exception(f"Application error: {e}")
 
     finally:
         logger.info("Shutting down...")

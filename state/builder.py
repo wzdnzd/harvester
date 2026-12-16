@@ -39,7 +39,7 @@ from typing import Any, Dict, List, Optional
 from core.enums import ErrorType, SystemState
 from core.metrics import TaskMetrics
 from core.types import IPipelineStats, IProvider
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .collector import StatusCollector
 from .enums import ProviderState
@@ -72,7 +72,7 @@ class DataCollectionError(StatusBuilderError):
     pass
 
 
-logger = get_logger("state")
+logger = get_logger(LogCategory.STATE)
 
 
 class StatusBuilder:

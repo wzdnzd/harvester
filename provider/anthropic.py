@@ -16,15 +16,16 @@ import requests
 from constant.system import NO_RETRY_ERROR_CODES
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition
-from search.client import http_error_message, http_error_status, http_get, request
+from tools.http import http_error_message, http_error_status, http_get, request
 from tools.coordinator import get_user_agent
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
+from tools.state import mask_credential
 from tools.utils import handle_exceptions, trim
 
 from .base import AIBaseProvider
 from .registry import register_provider
 
-logger = get_logger("provider")
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class AnthropicProvider(AIBaseProvider):
@@ -114,7 +115,10 @@ class AnthropicProvider(AIBaseProvider):
                             break
                 except Exception as e:
                     if not isinstance(e, requests.exceptions.Timeout):
-                        logger.error(f"Check Claude session error, key: {token}, message: {traceback.format_exc()}")
+                        logger.error(
+                            f"Check Claude session error for credential {mask_credential(token)}, "
+                            f"message: {traceback.format_exc()}"
+                        )
 
                 attempt += 1
                 time.sleep(1)
@@ -122,7 +126,10 @@ class AnthropicProvider(AIBaseProvider):
             if not content or re.findall(r"Invalid authorization", content, flags=re.I):
                 return CheckResult.fail(ErrorReason.INVALID_KEY)
             elif not success:
-                logger.error(f"Check Claude session error, key: {token}, message: {content}")
+                logger.error(
+                    f"Claude session check failed for credential {mask_credential(token)}, "
+                    f"message: {content}"
+                )
                 return CheckResult.fail(ErrorReason.UNKNOWN)
 
             try:
@@ -133,10 +140,13 @@ class AnthropicProvider(AIBaseProvider):
 
                     capabilities = data[0].get("capabilities", [])
                     if capabilities and isinstance(capabilities, list) and "claude_pro" in capabilities:
-                        logger.info(f"Found Claude Pro key: {token}")
+                        logger.info(f"Found Claude Pro credential: {mask_credential(token)}")
 
                 if not valid:
-                    logger.warning(f"Check error, Anthropic session key: {token}, message: {content}")
+                    logger.warning(
+                        f"Check error for Anthropic session credential {mask_credential(token)}, "
+                        f"message: {content}"
+                    )
 
                 return CheckResult.success() if valid else CheckResult.fail(ErrorReason.INVALID_KEY)
             except:
@@ -154,7 +164,7 @@ class AnthropicProvider(AIBaseProvider):
 
         return super()._judge(code, message)
 
-    @handle_exceptions(default_result=[], log_level="warning")
+    @handle_exceptions(default_result=[], log_level="warning", logger=logger)
     def _fetch_models(self, url: str, headers: Dict) -> List[str]:
         """Fetch Anthropic models from the Models API."""
         url = trim(url)

@@ -7,21 +7,20 @@ OpenAI-like provider base class.
 import json
 import re
 import urllib.parse
-
-from tools.logger import get_logger
-
-logger = get_logger("provider")
 from typing import Dict, List, Optional
 
 from constant.system import DEFAULT_COMPLETION_PATH, DEFAULT_MODEL_PATH
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition
-from search.client import http_get
 from tools.coordinator import get_user_agent
+from tools.http import http_get
+from tools.logger import LogCategory, get_logger
 from tools.utils import handle_exceptions, trim
 
 from .base import AIBaseProvider
 from .registry import register_provider
+
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class OpenAILikeProvider(AIBaseProvider):
@@ -131,7 +130,7 @@ class OpenAILikeProvider(AIBaseProvider):
 
         return super()._judge(code, message)
 
-    @handle_exceptions(default_result=[], log_level="warning")
+    @handle_exceptions(default_result=[], log_level="warning", logger=logger)
     def _fetch_models(self, url: str, headers: Dict) -> List[str]:
         """Fetch models from API endpoint."""
         url = trim(url)

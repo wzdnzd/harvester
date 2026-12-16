@@ -9,12 +9,15 @@ from typing import Dict, List, Optional
 
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition
-from search.client import chat
 from tools.coordinator import get_user_agent
+from tools.logger import LogCategory, get_logger
 from tools.utils import trim
 
 from .base import AIBaseProvider
+from .probe import chat
 from .registry import register_provider
+
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class GooeyAIProvider(AIBaseProvider):

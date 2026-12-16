@@ -8,7 +8,7 @@ import re
 import string
 from typing import List, Optional, Set, Tuple, Union
 
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .segment import (
     CharClassSegment,
@@ -19,7 +19,7 @@ from .segment import (
 )
 from .types import IRegexParser
 
-logger = get_logger("refine")
+logger = get_logger(LogCategory.REFINE)
 
 
 class RegexParser(IRegexParser):

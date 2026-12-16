@@ -20,13 +20,14 @@ from stage.registry import StageRegistryMixin
 from stage.resolver import DependencyResolver
 from storage.persistence import MultiResultManager
 from tools.coordinator import get_session, get_token, get_user_agent
-from tools.logger import get_logger
+from tools.http import configure_proxy
+from tools.logger import LogCategory, get_logger
 from tools.ratelimit import RateLimiter
 
 from .base import LifecycleManager
 from .queue import QueueManager
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 class Pipeline(IPipelineStats, StageRegistryMixin, LifecycleManager):
@@ -60,7 +61,11 @@ class Pipeline(IPipelineStats, StageRegistryMixin, LifecycleManager):
         self.rate_limiter = RateLimiter(config.ratelimits)
 
         # Configure the shared HTTP opener before any stage starts making network requests
-        client.set_proxy(config.global_config.proxy)
+        proxy = configure_proxy(config.global_config.proxy)
+        if proxy:
+            logger.info(f"HTTP proxy enabled: {proxy}")
+        else:
+            logger.info("HTTP proxy disabled")
 
         # Initialize GitHub client rate limiter
         client.init_github_client(config.ratelimits)

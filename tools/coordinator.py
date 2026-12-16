@@ -23,9 +23,9 @@ from core.types import IAuthProvider
 
 from .agent import Agents
 from .credential import Credentials
-from .logger import get_logger
+from .logger import LogCategory, get_logger
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 class ResourceManager(IAuthProvider):

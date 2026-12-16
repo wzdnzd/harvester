@@ -10,116 +10,40 @@ import json
 import random
 import re
 import time
-import traceback
 import urllib.parse
 from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
 
-from core.models import Service
-from tools.logger import get_logger
-from tools.utils import encoding_url, isblank, trim
-
-logger = get_logger("search")
-
-_HTTP_SESSION = requests.Session()
-_HTTP_SESSION.trust_env = False
-_HTTP_PROXY = ""
-
-
-def _new_session(proxy: str = "") -> requests.Session:
-    session = requests.Session()
-    session.trust_env = False
-    if proxy:
-        session.proxies.update({"http": proxy, "https": proxy})
-    return session
-
-
-def http_error_status(error: requests.exceptions.HTTPError) -> int:
-    response = getattr(error, "response", None)
-    return response.status_code if response is not None else 0
-
-
-def http_error_message(error: requests.exceptions.HTTPError) -> str:
-    response = getattr(error, "response", None)
-    if response is None:
-        return str(error)
-
-    try:
-        message = response.text.removeprefix("\n").removesuffix("\n")
-        if len(message) > 300:
-            message = message[:300]
-    except Exception:
-        message = ""
-
-    return message or response.reason or str(error)
-
-
-def set_proxy(proxy: Optional[str]) -> None:
-    """Configure the process-wide requests session used by search HTTP requests."""
-    global _HTTP_SESSION, _HTTP_PROXY
-
-    proxy = trim(proxy)
-
-    if not proxy:
-        _HTTP_PROXY = ""
-        _HTTP_SESSION = _new_session()
-        logger.info("HTTP proxy disabled")
-        return
-
-    parsed = urllib.parse.urlparse(proxy)
-    scheme = parsed.scheme.lower()
-    if scheme not in {"http", "https", "socks5"}:
-        raise ValueError("proxy scheme must be one of: http, https, socks5")
-    if not parsed.hostname:
-        raise ValueError("proxy must include a host")
-
-    try:
-        parsed.port
-    except ValueError as e:
-        raise ValueError(f"invalid proxy port: {e}") from e
-
-    _HTTP_SESSION = _new_session(proxy)
-    _HTTP_PROXY = proxy
-    logger.info(f"HTTP proxy enabled: {scheme}://{parsed.hostname}:{parsed.port or ''}")
-
-
-def request(method: str, url: str, timeout: float = 10, **kwargs: Any) -> requests.Response:
-    """Send a request through the configured global session."""
-    response = _HTTP_SESSION.request(method=method, url=url, timeout=max(1, timeout), **kwargs)
-    response.raise_for_status()
-    return response
-
-
 from constant.search import API_RESULTS_PER_PAGE, WEB_RESULTS_PER_PAGE
 from constant.system import (
-    CHAT_RETRY_INTERVAL,
     COLLECT_RETRY_INTERVAL,
     DEFAULT_HEADERS,
-    DEFAULT_QUESTION,
     GITHUB_API_INTERVAL,
     GITHUB_API_RATE_LIMIT_BACKOFF,
     GITHUB_API_TIMEOUT,
     GITHUB_WEB_COUNT_DELAY_MAX,
-    NO_RETRY_ERROR_CODES,
     SERVICE_TYPE_GITHUB_API,
     SERVICE_TYPE_GITHUB_WEB,
 )
 from core.exceptions import NetworkError, ValidationError
-from core.models import RateLimitConfig
+from core.models import RateLimitConfig, Service
 from core.types import IAuthProvider
 from tools.coordinator import get_user_agent
+from tools.http import http_error_message, http_error_status, http_get, request
+from tools.logger import LogCategory, get_logger
 from tools.ratelimit import RateLimiter
 from tools.resources import managed_network
-from tools.retry import network_retry
 from tools.state import (
     GithubCredentialLimited,
     credential_bucket_key,
     github_credential_state,
     mask_credential,
 )
-from tools.utils import handle_exceptions
+from tools.utils import encoding_url, handle_exceptions, isblank, trim
+
+logger = get_logger(LogCategory.SEARCH)
 
 
 class GitHubClient:
@@ -512,184 +436,6 @@ def log_github_stats() -> None:
         )
 
 
-@network_retry
-def http_get(
-    url: str,
-    headers: Optional[Dict] = None,
-    params: Optional[Dict] = None,
-    retries: int = 3,
-    interval: float = 1.0,
-    timeout: float = 10,
-) -> str:
-    """HTTP GET request with configurable retry handling
-
-    Args:
-        url: URL to request
-        headers: HTTP headers
-        params: URL parameters
-        retries: Number of retry attempts (default: 3, minimum: 1)
-        interval: Initial delay between retries in seconds (default: 1.0, minimum: 0.1)
-        timeout: Request timeout in seconds
-
-    Returns:
-        str: Response content
-
-    Raises:
-        ValidationError: For invalid input
-        NetworkError: For network-related issues
-        FileNotFoundError: For access resource not exists
-        ConnectionError: For connection failures (will be retried)
-        TimeoutError: For timeout errors (will be retried)
-
-    Note:
-        The @network_retry decorator automatically extracts retries and interval
-        parameters to configure retry behavior dynamically. Retry logic uses
-        exponential backoff with jitter for optimal performance.
-    """
-
-    # Input validation
-    if isblank(url):
-        raise ValidationError("URL cannot be empty", field="url")
-
-    # Setup request
-    headers = headers or DEFAULT_HEADERS.copy()
-    timeout = max(1, timeout)
-
-    try:
-        # Encode URL and add parameters
-        encoded_url = encoding_url(url)
-        if params and isinstance(params, dict):
-            data = urllib.parse.urlencode(params)
-            separator = "&" if "?" in encoded_url else "?"
-            encoded_url += f"{separator}{data}"
-
-        with managed_network(
-            request("GET", encoded_url, headers=headers, timeout=timeout), "http_connection"
-        ) as response:
-            # Handle response
-            content = response.content
-            status_code = response.status_code
-
-            if status_code != 200:
-                raise NetworkError(f"HTTP {status_code} error for URL: {url}")
-
-            # Decode content
-            try:
-                return content.decode("utf-8")
-            except UnicodeDecodeError:
-                try:
-                    return gzip.decompress(content).decode("utf-8")
-                except Exception:
-                    raise NetworkError("Failed to decode response content")
-
-    except requests.exceptions.HTTPError as e:
-        # Handle HTTP errors with basic classification
-        code = http_error_status(e)
-        reason = http_error_message(e)
-        if code == 429:
-            # Rate limit errors should be retried
-            raise ConnectionError(f"Rate limit exceeded (HTTP {code})")
-        elif code == 404:
-            raise FileNotFoundError(f"File not found (HTTP {code}), url: {url}")
-        elif code in (401, 403):
-            # Auth errors should not be retried
-            raise NetworkError(f"Authentication failed (HTTP {code})")
-        elif code >= 500:
-            # Server errors should be retried
-            raise ConnectionError(f"Server error (HTTP {code}): {reason}")
-        else:
-            # Client errors should not be retried
-            raise NetworkError(f"HTTP {code} error: {reason}")
-
-    except requests.exceptions.Timeout as e:
-        raise TimeoutError(f"Request timeout: {e}")
-
-    except requests.exceptions.RequestException as e:
-        # URL errors are usually network-related and should be retried
-        raise ConnectionError(f"Request error: {e}")
-
-    except Exception as e:
-        # Classify unknown errors
-        if "timeout" in str(e).lower():
-            # Timeout errors should be retried
-            raise TimeoutError(f"Request timeout: {e}")
-        else:
-            # Other errors should not be retried
-            raise NetworkError(f"Unexpected error: {e}")
-
-
-def chat(
-    url: str, headers: Dict, model: str = "", params: Optional[Dict] = None, retries: int = 2, timeout: int = 10
-) -> Tuple[int, str]:
-    """Make chat API request with retry logic."""
-
-    def output(code: int, message: str, debug: bool = False) -> None:
-        text = f"[chat] failed to request URL: {url}, headers: {headers}, status code: {code}, message: {message}"
-        if debug:
-            logger.debug(text)
-        else:
-            logger.error(text)
-
-    url, model = trim(url), trim(model)
-    if not url:
-        logger.error("[chat] url cannot be empty")
-        return 400, None
-
-    if not isinstance(headers, dict):
-        logger.error("[chat] headers must be a dict")
-        return 400, None
-    elif len(headers) == 0:
-        headers["content-type"] = "application/json"
-
-    if not params or not isinstance(params, dict):
-        if not model:
-            logger.error("[chat] model cannot be empty")
-            return 400, None
-
-        params = {
-            "model": model,
-            "stream": False,
-            "messages": [{"role": "user", "content": DEFAULT_QUESTION}],
-        }
-
-    payload = json.dumps(params).encode("utf8")
-    timeout = max(1, timeout)
-    retries = max(1, retries)
-    code, message, attempt = 400, None, 0
-
-    while attempt < retries:
-        try:
-            with request("POST", url, data=payload, headers=headers, timeout=timeout) as response:
-                code = response.status_code
-                message = response.text
-                break
-        except requests.exceptions.HTTPError as e:
-            code = http_error_status(e)
-            if code != 401:
-                try:
-                    # read response body
-                    message = http_error_message(e)
-
-                    # not a json string, use reason instead
-                    if not message.startswith("{") or not message.endswith("}"):
-                        message = e.response.reason if e.response is not None else str(e)
-                except Exception:
-                    message = str(e)
-
-                # print http status code and error message
-                output(code=code, message=message, debug=False)
-
-            if code in NO_RETRY_ERROR_CODES:
-                break
-        except Exception:
-            output(code=code, message=traceback.format_exc(), debug=True)
-
-        attempt += 1
-        time.sleep(CHAT_RETRY_INTERVAL)
-
-    return code, message
-
-
 def search_github_web(query: str, session: str, page: int) -> str:
     """Use github web search instead of rest api due to it not support regex syntax."""
     if page <= 0 or isblank(session) or isblank(query):
@@ -884,7 +630,7 @@ def search_with_count(
         return search_web_with_count(keywords, session, page, callback)
 
 
-@handle_exceptions(default_result=0, log_level="error")
+@handle_exceptions(default_result=0, log_level="error", logger=logger)
 def get_total_num(query: str, token: str) -> int:
     """Get total number of results from GitHub API."""
     if isblank(token) or isblank(query):
@@ -1050,7 +796,7 @@ def search_code(
         return [], ""
 
 
-@handle_exceptions(default_result=[], log_level="error")
+@handle_exceptions(default_result=[], log_level="error", logger=logger)
 def collect(
     key_pattern: str,
     url: str = "",
@@ -1124,7 +870,7 @@ def collect(
     return candidates
 
 
-@handle_exceptions(default_result=[], log_level="error")
+@handle_exceptions(default_result=[], log_level="error", logger=logger)
 def extract(text: str, regex: str) -> List[str]:
     """Extract strings from text using regex pattern."""
     content, pattern = trim(text), trim(regex)

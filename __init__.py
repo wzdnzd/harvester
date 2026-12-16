@@ -92,7 +92,7 @@ from storage import (
 )
 
 # Utilities and tools
-from tools import Balancer, ExponentialBackoff, RateLimiter, RetryPolicy, get_logger
+from tools import Balancer, ExponentialBackoff, LogCategory, RateLimiter, RetryPolicy, get_logger
 
 # Core application components
 from .main import HarvesterApp
@@ -149,6 +149,7 @@ __all__ = [
     "StatusBuilder",
     "StatusCollector",
     # Utilities
+    "LogCategory",
     "get_logger",
     "RateLimiter",
     "RetryPolicy",

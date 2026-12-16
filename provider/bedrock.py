@@ -17,14 +17,14 @@ import requests
 from constant.system import DEFAULT_QUESTION
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition
-from search.client import http_error_message, http_error_status, http_get, request
-from tools.logger import get_logger
+from tools.http import http_error_message, http_error_status, http_get, request
+from tools.logger import LogCategory, get_logger
 from tools.utils import trim
 
 from .base import AIBaseProvider
 from .registry import register_provider
 
-logger = get_logger("provider")
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class BedrockProvider(AIBaseProvider):

@@ -15,12 +15,12 @@ from state.display import StatusDisplayEngine, get_display_config
 from state.enums import DisplayMode, StatusContext
 from state.models import SystemStatus
 from state.types import TaskDataProvider
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 from tools.utils import handle_exceptions
 
 from .base import PeriodicTaskManager
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 class StatusManager(PeriodicTaskManager):
@@ -139,13 +139,13 @@ class StatusManager(PeriodicTaskManager):
             logger.error(f"Status display failed: {e}")
             self._show_emergency_status(context, mode)
 
-    @handle_exceptions(default_result=False, log_level="error")
+    @handle_exceptions(default_result=False, log_level="error", logger=logger)
     def is_system_healthy(self) -> bool:
         """Check if system is in healthy state"""
         status = self.collector.status(refresh=False)
         return status.healthy()
 
-    @handle_exceptions(default_result=[], log_level="error")
+    @handle_exceptions(default_result=[], log_level="error", logger=logger)
     def get_critical_alerts(self) -> list:
         """Get list of critical alerts"""
         status = self.collector.status(refresh=False)

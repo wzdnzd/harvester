@@ -14,11 +14,11 @@ from core.models import AllRecoveredTasks, ProviderTask, RecoveredTasks, Service
 from core.types import IProvider
 from stage.base import StageUtils
 from stage.factory import TaskFactory
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .pipeline import Pipeline
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 class TaskRecoveryManager:

@@ -8,9 +8,9 @@ Calculates stage creation order and validates dependency chains.
 from typing import Dict, List
 
 from stage.registry import StageDefinition, StageRegistry
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
-logger = get_logger("stage")
+logger = get_logger(LogCategory.STAGE)
 
 
 class CircularDependencyError(Exception):

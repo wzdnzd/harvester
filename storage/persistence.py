@@ -20,12 +20,12 @@ from core.enums import ResultType
 from core.models import AllRecoveredTasks, RecoveredTasks, ResultStorage, Service
 from core.types import IProvider
 from state.models import PersistenceMetrics
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .atomic import AtomicFileWriter
 from .strategies import ShardStrategy, SimpleFileStrategy, SnapshotManager
 
-logger = get_logger("storage")
+logger = get_logger(LogCategory.STORAGE)
 
 
 class ResultBuffer:

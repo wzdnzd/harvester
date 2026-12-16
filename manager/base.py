@@ -8,9 +8,9 @@ import threading
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 class LifecycleManager(ABC):

@@ -25,14 +25,14 @@ from state.builder import StatusBuilder
 from state.models import ProviderStatus, SystemState, SystemStatus
 from state.types import TaskDataProvider
 from tools.coordinator import get_session, get_token
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 from tools.utils import get_service_name, handle_exceptions, trim
 
 from .base import LifecycleManager
 from .pipeline import Pipeline
 from .recovery import TaskRecoveryManager
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 class CompletionEventManager:
@@ -53,7 +53,7 @@ class CompletionEventManager:
         with self._lock:
             self._listeners.discard(callback)
 
-    @handle_exceptions(default_result=None, log_level="error")
+    @handle_exceptions(default_result=None, log_level="error", logger=logger)
     def notify_completion(self) -> None:
         """Notify all listeners of completion"""
         with self._lock:

@@ -7,20 +7,20 @@ Google Gemini provider implementation.
 import json
 import re
 import urllib.parse
-
-from tools.logger import get_logger
-
-logger = get_logger("provider")
 from typing import Dict, List, Optional
 
 from constant.system import DEFAULT_QUESTION
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition
-from search.client import chat, http_get
+from tools.http import http_get
+from tools.logger import LogCategory, get_logger
 from tools.utils import trim
 
 from .base import AIBaseProvider
+from .probe import chat
 from .registry import register_provider
+
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class GeminiProvider(AIBaseProvider):

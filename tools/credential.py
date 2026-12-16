@@ -22,10 +22,10 @@ from typing import Dict, List, Optional, Tuple
 from constant.system import SERVICE_TYPE_GITHUB_API, SERVICE_TYPE_GITHUB_WEB
 
 from .balancer import Balancer, Strategy
-from .logger import get_logger
+from .logger import LogCategory, get_logger
 from .state import github_credential_state, mask_credential
 
-logger = get_logger("manager")
+logger = get_logger(LogCategory.MANAGER)
 
 
 @dataclass

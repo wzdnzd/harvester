@@ -9,7 +9,7 @@ import itertools
 import math
 from typing import Dict, List, Tuple
 
-from tools.logger import get_logger
+from tools.logger import LogCategory, get_logger
 
 from .segment import (
     CharClassSegment,
@@ -27,7 +27,7 @@ from .strategies import (
 )
 from .types import IEnumerationOptimizer, IOptimizationStrategy
 
-logger = get_logger("refine")
+logger = get_logger(LogCategory.REFINE)
 
 
 class EnumerationOptimizer(IEnumerationOptimizer):

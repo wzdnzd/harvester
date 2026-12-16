@@ -9,11 +9,14 @@ from typing import List
 
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition
-from search.client import chat
+from tools.logger import LogCategory, get_logger
 from tools.utils import trim
 
+from .probe import chat
 from .openai_like import OpenAILikeProvider
 from .registry import register_provider
+
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class QianFanProvider(OpenAILikeProvider):

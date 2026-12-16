@@ -4,26 +4,25 @@
 StabilityAI provider implementation.
 """
 
+import time
 import urllib.parse
+from typing import Dict, List, Optional, Tuple
 
 import requests
-
-from tools.logger import get_logger
-
-from .registry import register_provider
-
-logger = get_logger("provider")
-import time
-from typing import Dict, List, Optional, Tuple
 
 from constant.system import NO_RETRY_ERROR_CODES
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition
-from search.client import http_error_message, http_error_status, request
+from tools.http import http_error_message, http_error_status, request
 from tools.coordinator import get_user_agent
+from tools.logger import LogCategory, get_logger
+from tools.state import mask_credential
 from tools.utils import trim
 
 from .base import AIBaseProvider
+from .registry import register_provider
+
+logger = get_logger(LogCategory.PROVIDER)
 
 
 class StabilityAIProvider(AIBaseProvider):
@@ -110,7 +109,8 @@ class StabilityAIProvider(AIBaseProvider):
                         message = http_error_message(e)
 
                         logger.error(
-                            f"[chat] failed to request URL: {url}, token: {token}, status code: {code}, message: {message}"
+                            f"[chat] failed to request URL: {url}, credential: {mask_credential(token)}, "
+                            f"status code: {code}, message: {message}"
                         )
 
                     if code in NO_RETRY_ERROR_CODES:
