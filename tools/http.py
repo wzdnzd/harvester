@@ -4,9 +4,11 @@
 
 import gzip
 import urllib.parse
+from collections.abc import Mapping
 from typing import Any, Dict, Optional
 
 import requests
+from requests.structures import CaseInsensitiveDict
 
 from constant.system import DEFAULT_HEADERS
 from core.exceptions import NetworkError, ValidationError
@@ -17,6 +19,16 @@ from tools.utils import encoding_url, isblank, trim
 _HTTP_SESSION = requests.Session()
 _HTTP_SESSION.trust_env = False
 _HTTP_PROXY = ""
+
+
+def merge_headers(*header_sets: Optional[Mapping[str, Any]]) -> CaseInsensitiveDict:
+    """Merge header mappings case-insensitively with later values taking precedence."""
+    headers = CaseInsensitiveDict()
+    for values in header_sets:
+        if isinstance(values, Mapping):
+            headers.update(values)
+
+    return headers
 
 
 def _new_session(proxy: str = "") -> requests.Session:

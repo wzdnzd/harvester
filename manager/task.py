@@ -9,6 +9,7 @@ import copy
 import threading
 import time
 import traceback
+from collections.abc import Mapping
 from typing import Callable, Dict, List, Optional, Set
 
 import constant
@@ -25,6 +26,7 @@ from state.builder import StatusBuilder
 from state.models import ProviderStatus, SystemState, SystemStatus
 from state.types import TaskDataProvider
 from tools.coordinator import get_session, get_token
+from tools.http import merge_headers
 from tools.logger import LogCategory, get_logger
 from tools.utils import get_service_name, handle_exceptions, trim
 
@@ -118,12 +120,12 @@ class ProviderFactory:
         if trim(api_config.auth_key):
             kwargs["auth_key"] = api_config.auth_key
 
-        if isinstance(api_config.extra_headers, dict) and api_config.extra_headers:
+        if isinstance(api_config.extra_headers, Mapping) and api_config.extra_headers:
             extra_headers = kwargs.get("extra_headers", {})
-            if not isinstance(extra_headers, dict):
+            if not isinstance(extra_headers, Mapping):
                 extra_headers = {}
 
-            kwargs["extra_headers"] = {**extra_headers, **api_config.extra_headers}
+            kwargs["extra_headers"] = merge_headers(extra_headers, api_config.extra_headers)
 
         if trim(api_config.api_version):
             kwargs["api_version"] = api_config.api_version

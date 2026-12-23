@@ -7,11 +7,13 @@ Base provider class for AI service providers.
 import os
 import re
 import urllib.parse
+from collections.abc import Mapping
 from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from core.enums import ErrorReason
 from core.models import CheckResult, Condition, Patterns, ResultStorage
 from core.types import IProvider
+from tools.http import merge_headers
 from tools.logger import LogCategory, get_logger
 from tools.utils import trim
 
@@ -182,17 +184,11 @@ class AIBaseProvider(IProvider):
 
     def _merge_headers(self, headers: Optional[Dict], additional: Optional[Dict] = None) -> Optional[Dict]:
         """Merge provider configured headers with request-specific headers."""
-        if not isinstance(headers, dict):
+        if not isinstance(headers, Mapping):
             return headers
 
         extra_headers = self.extras.get("extra_headers", {}) if isinstance(self.extras, dict) else {}
-        if isinstance(extra_headers, dict):
-            headers.update(extra_headers)
-
-        if isinstance(additional, dict):
-            headers.update(additional)
-
-        return headers
+        return merge_headers(headers, extra_headers, additional)
 
     def _judge(self, code: int, message: str) -> CheckResult:
         """Judge API response and return check result."""

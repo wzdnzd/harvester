@@ -5,6 +5,7 @@
 import json
 import time
 import traceback
+from collections.abc import Mapping
 from typing import Dict, Optional, Tuple
 
 import requests
@@ -20,7 +21,7 @@ logger = get_logger(LogCategory.PROVIDER)
 
 def chat(
     url: str,
-    headers: Dict,
+    headers: Mapping,
     model: str = "",
     params: Optional[Dict] = None,
     retries: int = 2,
@@ -44,11 +45,11 @@ def chat(
         logger.error("[chat] url cannot be empty")
         return 400, None
 
-    if not isinstance(headers, dict):
-        logger.error("[chat] headers must be a dict")
+    if not isinstance(headers, Mapping):
+        logger.error("[chat] headers must be a mapping")
         return 400, None
     elif len(headers) == 0:
-        headers["content-type"] = "application/json"
+        headers = {"content-type": "application/json"}
 
     if not params or not isinstance(params, dict):
         if not model:

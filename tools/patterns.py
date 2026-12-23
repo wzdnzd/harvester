@@ -5,6 +5,7 @@ Shared Regex Patterns - Centralized regex compilation for performance
 """
 
 import re
+from collections.abc import Mapping
 from typing import Any, List, Pattern
 
 # API key patterns for redaction
@@ -99,7 +100,7 @@ def _redact_named_value(value: str) -> str:
 
 def redact_sensitive_data(value: Any) -> Any:
     """Recursively redact secrets from structured log context without mutating the source."""
-    if isinstance(value, dict):
+    if isinstance(value, Mapping):
         result = {}
         for key, item in value.items():
             if isinstance(item, str) and isinstance(key, str) and SENSITIVE_FIELD_PATTERN.search(key):
