@@ -106,19 +106,20 @@ class AzureOpenAIProvider(OpenAILikeProvider):
         def request(base_url: str):
             url = self.__generate_address(address=base_url, endpoint=endpoint, model=model)
             if not url:
-                return 400, ""
+                return 400, "", "", {}
 
             headers = self._get_headers(token=token)
             if not headers:
-                return 400, ""
+                return 400, "", url, {}
 
-            return chat(
+            code, message = chat(
                 url=url,
                 headers=headers,
                 model=request_model,
                 retries=self._get_retries(default=2),
                 timeout=self._get_timeout(default=10),
             )
+            return code, message, url, headers
 
         return self._run_check_candidates(address=address, request=request)
 

@@ -84,22 +84,28 @@ class AnthropicProvider(AIBaseProvider):
                 "sec-fetch-site": "none",
             }
 
-            content, success = "", False
+            content, success, code = "", False, 0
             attempt, retries, timeout = 0, self._get_retries(default=3), self._get_timeout(default=10)
 
             while attempt < retries:
                 try:
                     with request("GET", url, headers=headers, timeout=timeout) as response:
+                        code = response.status_code
                         content = response.text
                         success = True
                         break
                 except requests.exceptions.HTTPError as e:
                     code = http_error_status(e)
+                    content = http_error_message(e)
                     if code == 401:
-                        return CheckResult.fail(ErrorReason.INVALID_KEY)
+                        return self._with_response_details(
+                            CheckResult.fail(ErrorReason.INVALID_KEY),
+                            code=code,
+                            message=content,
+                            request_url=url,
+                            request_headers=headers,
+                        )
                     else:
-                        content = http_error_message(e)
-
                         if code == 403:
                             message = ""
                             try:
@@ -109,7 +115,13 @@ class AnthropicProvider(AIBaseProvider):
                                 message = content
 
                             if re.findall(r"Invalid authorization", message, flags=re.I):
-                                return CheckResult.fail(ErrorReason.INVALID_KEY)
+                                return self._with_response_details(
+                                    CheckResult.fail(ErrorReason.INVALID_KEY),
+                                    code=code,
+                                    message=content,
+                                    request_url=url,
+                                    request_headers=headers,
+                                )
 
                         if code in NO_RETRY_ERROR_CODES:
                             break
@@ -124,13 +136,25 @@ class AnthropicProvider(AIBaseProvider):
                 time.sleep(1)
 
             if not content or re.findall(r"Invalid authorization", content, flags=re.I):
-                return CheckResult.fail(ErrorReason.INVALID_KEY)
+                return self._with_response_details(
+                    CheckResult.fail(ErrorReason.INVALID_KEY),
+                    code=code,
+                    message=content,
+                    request_url=url,
+                    request_headers=headers,
+                )
             elif not success:
                 logger.error(
                     f"Claude session check failed for credential {mask_credential(token)}, "
                     f"message: {content}"
                 )
-                return CheckResult.fail(ErrorReason.UNKNOWN)
+                return self._with_response_details(
+                    CheckResult.fail(ErrorReason.UNKNOWN),
+                    code=code,
+                    message=content,
+                    request_url=url,
+                    request_headers=headers,
+                )
 
             try:
                 data = json.loads(content)
@@ -148,9 +172,23 @@ class AnthropicProvider(AIBaseProvider):
                         f"message: {content}"
                     )
 
-                return CheckResult.success() if valid else CheckResult.fail(ErrorReason.INVALID_KEY)
+                if valid:
+                    return CheckResult.success()
+                return self._with_response_details(
+                    CheckResult.fail(ErrorReason.INVALID_KEY),
+                    code=code,
+                    message=content,
+                    request_url=url,
+                    request_headers=headers,
+                )
             except:
-                return CheckResult.fail(ErrorReason.INVALID_KEY)
+                return self._with_response_details(
+                    CheckResult.fail(ErrorReason.INVALID_KEY),
+                    code=code,
+                    message=content,
+                    request_url=url,
+                    request_headers=headers,
+                )
 
         return super().check(token=token, address=address, endpoint=endpoint, model=model)
 

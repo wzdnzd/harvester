@@ -85,13 +85,15 @@ class GeminiProvider(AIBaseProvider):
 
         def request(base_url: str):
             url = f"{urllib.parse.urljoin(base_url, self.completion_path)}/{model}:generateContent?key={token}"
-            return chat(
+            headers = self._get_headers(token=token)
+            code, message = chat(
                 url=url,
-                headers=self._get_headers(token=token),
+                headers=headers,
                 params=params,
                 retries=self._get_retries(default=2),
                 timeout=self._get_timeout(default=10),
             )
+            return code, message, url, headers
 
         return self._run_check_candidates(address=address, request=request)
 

@@ -265,7 +265,14 @@ class VertexProvider(AIBaseProvider):
             retries=self._get_retries(default=2),
             timeout=self._get_timeout(default=10),
         )
-        return self._judge(code=code, message=message)
+        result = self._judge(code=code, message=message)
+        return self._with_response_details(
+            result,
+            code=code,
+            message=message,
+            request_url=url,
+            request_headers=headers,
+        )
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available Vertex AI models."""

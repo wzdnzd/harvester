@@ -13,7 +13,6 @@ import requests
 from constant.system import CHAT_RETRY_INTERVAL, DEFAULT_QUESTION, NO_RETRY_ERROR_CODES
 from tools.http import http_error_message, http_error_status, request
 from tools.logger import LogCategory, get_logger
-from tools.patterns import redact_sensitive_data
 from tools.utils import trim
 
 logger = get_logger(LogCategory.PROVIDER)
@@ -30,15 +29,14 @@ def chat(
     """Probe a provider completion endpoint with retry and provider-scoped logging"""
 
     def output(code: int, message: str, debug: bool = False) -> None:
-        safe_headers = redact_sensitive_data(headers)
         text = (
-            f"[chat] failed to request URL: {url}, headers: {safe_headers}, "
+            f"[chat] failed to request URL: {url}, headers: {headers}, "
             f"status code: {code}, message: {message}"
         )
         if debug:
-            logger.debug(text)
+            logger.debug(text, extra={"skip_redaction": True})
         else:
-            logger.error(text)
+            logger.error(text, extra={"skip_redaction": True})
 
     url, model = trim(url), trim(model)
     if not url:
@@ -75,14 +73,9 @@ def chat(
                 break
         except requests.exceptions.HTTPError as e:
             code = http_error_status(e)
-            if code != 401:
-                try:
-                    message = http_error_message(e)
-                    if not message.startswith("{") or not message.endswith("}"):
-                        message = e.response.reason if e.response is not None else str(e)
-                except Exception:
-                    message = str(e)
+            message = http_error_message(e)
 
+            if code != 401:
                 output(code=code, message=message, debug=False)
 
             if code in NO_RETRY_ERROR_CODES:

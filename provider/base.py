@@ -21,6 +21,8 @@ from .probe import chat
 
 logger = get_logger(LogCategory.PROVIDER)
 
+MAX_RESPONSE_MESSAGE_LENGTH = 500
+
 TERMINAL_CHECK_FAILURES = {
     ErrorReason.NO_QUOTA,
     ErrorReason.RATE_LIMITED,
@@ -233,10 +235,40 @@ class AIBaseProvider(IProvider):
             return [explicit]
         return self._ordered_base_urls.copy()
 
+    @staticmethod
+    def _with_response_details(
+        result: CheckResult,
+        code: int,
+        message: Optional[str],
+        request_url: str = "",
+        request_headers: Optional[Mapping] = None,
+    ) -> CheckResult:
+        """Preserve the HTTP status and server response on failed checks."""
+        if result.available:
+            return result
+
+        request_url = trim(request_url)
+        if request_url:
+            result.request_url = request_url
+        if request_headers:
+            result.request_headers = dict(request_headers)
+
+        response = trim(message)
+        if code is not None and (code not in (0, 400) or response):
+            result.status_code = code
+
+        if response:
+            response = " ".join(response.split())
+            if len(response) > MAX_RESPONSE_MESSAGE_LENGTH:
+                response = response[:MAX_RESPONSE_MESSAGE_LENGTH] + "..."
+            result.message = response
+
+        return result
+
     def _run_check_candidates(
         self,
         address: str,
-        request: Callable[[str], Tuple[int, Optional[str]]],
+        request: Callable[[str], Tuple[int, Optional[str], str, Mapping]],
     ) -> CheckResult:
         """Try base URLs in order and stop once the key belongs to a site."""
         candidates = self._candidate_base_urls(address)
@@ -246,8 +278,15 @@ class AIBaseProvider(IProvider):
         last_result = CheckResult.fail(ErrorReason.BAD_REQUEST)
         for index, base_url in enumerate(candidates):
             try:
-                code, message = request(base_url)
+                code, message, request_url, request_headers = request(base_url)
                 result = self._judge(code=code, message=message)
+                result = self._with_response_details(
+                    result,
+                    code=code,
+                    message=message,
+                    request_url=request_url,
+                    request_headers=request_headers,
+                )
             except Exception as e:
                 logger.warning(f"Check request failed for base URL {base_url}: {e}")
                 result = CheckResult.fail(ErrorReason.SERVER_ERROR)
@@ -276,15 +315,16 @@ class AIBaseProvider(IProvider):
 
         model = trim(model) or self._default_model
 
-        def request(base_url: str) -> Tuple[int, Optional[str]]:
+        def request(base_url: str) -> Tuple[int, Optional[str], str, Mapping]:
             url = trim(address) or urllib.parse.urljoin(base_url, self.completion_path)
-            return chat(
+            code, message = chat(
                 url=url,
                 headers=headers,
                 model=model,
                 retries=self._get_retries(default=2),
                 timeout=self._get_timeout(default=10),
             )
+            return code, message, url, headers
 
         return self._run_check_candidates(address=address, request=request)
 

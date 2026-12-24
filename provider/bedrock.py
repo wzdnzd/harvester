@@ -420,6 +420,13 @@ class BedrockProvider(AIBaseProvider):
 
             # Parse response
             result = self._parse_response(status_code, response_body)
+            result = self._with_response_details(
+                result,
+                code=status_code,
+                message=response_body,
+                request_url=url,
+                request_headers=headers,
+            )
 
             if result.available:
                 logger.info(f"Bedrock credentials validated successfully for region {region} with model {model_id}")

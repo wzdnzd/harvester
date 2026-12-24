@@ -40,6 +40,9 @@ from .factory import TaskFactory
 from .registry import register_stage
 
 logger = get_logger(LogCategory.STAGE)
+provider_logger = get_logger(LogCategory.PROVIDER)
+
+MAX_CHECK_LOG_MESSAGE_LENGTH = 500
 
 
 @register_stage(
@@ -399,6 +402,23 @@ class CheckStage(BasePipelineStage):
         """Execute check task processing."""
         return self._check_worker(task)
 
+    @staticmethod
+    def _log_check_failure(task: CheckTask, result) -> None:
+        """Log a failed check with its HTTP status and server response."""
+        status_code = result.status_code if result.status_code is not None else "unknown"
+        message = " ".join((result.message or result.reason.value).split())
+        if len(message) > MAX_CHECK_LOG_MESSAGE_LENGTH:
+            message = message[:MAX_CHECK_LOG_MESSAGE_LENGTH] + "..."
+        request_url = result.request_url or result.base_url or "unknown"
+        request_headers = result.request_headers or {}
+
+        provider_logger.error(
+            f"[{PipelineStage.CHECK.value}] check failed, provider: {task.provider}, "
+            f"key: {task.service.key}, reason: {result.reason.value}, url: {request_url}, "
+            f"headers: {request_headers}, status code: {status_code}, message: {message}",
+            extra={"skip_redaction": True},
+        )
+
     def _check_worker(self, task: CheckTask) -> Optional[StageOutput]:
         """Pure functional check worker implementation"""
         try:
@@ -449,6 +469,8 @@ class CheckStage(BasePipelineStage):
                 output.add_result(task.provider, ResultType.VALID.value, [task.service])
 
             else:
+                self._log_check_failure(task, result)
+
                 # Categorize based on error reason
                 if result.reason == ErrorReason.NO_QUOTA:
                     output.add_result(task.provider, ResultType.NO_QUOTA.value, [task.service])
@@ -471,6 +493,11 @@ class CheckStage(BasePipelineStage):
         except Exception as e:
             # Report rate limit failure
             self.resources.limiter.report_result(get_service_name(task.provider), False)
+            provider_logger.error(
+                f"[{PipelineStage.CHECK.value}] check failed, provider: {task.provider}, "
+                f"key: {task.service.key}, message: {e}",
+                extra={"skip_redaction": True},
+            )
             logger.error(f"[{self.name}] error for provider: {task.provider}, task: {task}, message: {e}")
 
             return None

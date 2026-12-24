@@ -75,6 +75,11 @@ def _safe_redact(text: str) -> str:
         return "[LOG_REDACTION_ERROR]"
 
 
+def _should_skip_redaction(record: logging.LogRecord) -> bool:
+    """Return whether a record explicitly opts out of log redaction."""
+    return bool(getattr(record, "skip_redaction", False))
+
+
 class ColoredFormatter(logging.Formatter):
     """Custom log formatter with color support and file location."""
 
@@ -87,14 +92,16 @@ class ColoredFormatter(logging.Formatter):
             record_copy.levelname = str(record_copy.levelname)
 
         record_copy.fileloc = f"[{record_copy.filename}:{record_copy.lineno}]"
-        return _safe_redact(super().format(record_copy))
+        formatted = super().format(record_copy)
+        return formatted if _should_skip_redaction(record_copy) else _safe_redact(formatted)
 
 
 class APIKeyRedactionFormatter(logging.Formatter):
     """Custom formatter that redacts API keys in log messages."""
 
     def format(self, record: logging.LogRecord) -> str:
-        return _safe_redact(super().format(record))
+        formatted = super().format(record)
+        return formatted if _should_skip_redaction(record) else _safe_redact(formatted)
 
 
 class JSONFormatter(logging.Formatter):
@@ -111,12 +118,13 @@ class JSONFormatter(logging.Formatter):
                 "message": record.getMessage(),
             }
             for key, value in record.__dict__.items():
-                if key not in payload and not key.startswith("_"):
+                if key not in payload and key != "skip_redaction" and not key.startswith("_"):
                     payload[key] = value
-            return _safe_redact(json.dumps(payload, ensure_ascii=False))
+            formatted = json.dumps(payload, ensure_ascii=False)
+            return formatted if _should_skip_redaction(record) else _safe_redact(formatted)
         except Exception:
             fallback = f"{record.levelname} {record.filename}:{record.lineno} {record.getMessage()}"
-            return _safe_redact(fallback)
+            return fallback if _should_skip_redaction(record) else _safe_redact(fallback)
 
 
 def _is_tty() -> bool:
@@ -140,6 +148,9 @@ class RedactionFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         try:
+            if _should_skip_redaction(record):
+                return True
+
             record.msg = _safe_redact(record.getMessage())
             record.args = ()
 
@@ -312,7 +323,8 @@ class FileFormatterWithRedaction(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         record_copy = copy.copy(record)
         record_copy.fileloc = f"[{record.filename}:{record.lineno}]"
-        return _safe_redact(super().format(record_copy))
+        formatted = super().format(record_copy)
+        return formatted if _should_skip_redaction(record_copy) else _safe_redact(formatted)
 
 
 FILE_FORMATTER = FileFormatterWithRedaction("%(asctime)s | %(levelname)-8s | %(fileloc)-30s | %(message)s")

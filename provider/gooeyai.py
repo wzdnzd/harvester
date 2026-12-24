@@ -84,13 +84,14 @@ class GooeyAIProvider(AIBaseProvider):
 
         def request(base_url: str):
             url = urllib.parse.urljoin(base_url, self.completion_path)
-            return chat(
+            code, message = chat(
                 url=url,
                 headers=headers,
                 params=params,
                 retries=self._get_retries(default=2),
                 timeout=self._get_timeout(default=10),
             )
+            return code, message, url, headers
 
         return self._run_check_candidates(address=address, request=request)
 

@@ -464,6 +464,8 @@ class CheckResult:
     response_time: float = 0.0
     status_code: Optional[int] = None
     base_url: str = ""
+    request_url: str = ""
+    request_headers: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -511,6 +513,8 @@ class CheckResult:
             "response_time": self.response_time,
             "status_code": self.status_code,
             "base_url": self.base_url,
+            "request_url": self.request_url,
+            "request_headers": self.request_headers,
         }
 
 
