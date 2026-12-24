@@ -35,6 +35,7 @@ from tools.http import http_error_message, http_error_status, http_get, request
 from tools.logger import LogCategory, get_logger
 from tools.ratelimit import RateLimiter
 from tools.resources import managed_network
+from tools.retry import format_request_url, request_query_param_count
 from tools.state import (
     GithubCredentialLimited,
     credential_bucket_key,
@@ -256,6 +257,10 @@ class GitHubClient:
         interval = max(0.1, interval)
         encoded_url = self._build_url(url, params)
         last_error: Optional[Exception] = None
+        query_params = request_query_param_count(encoded_url)
+        request_context = f"Request URL: {format_request_url(encoded_url)}"
+        if query_params:
+            request_context += f" | Query Params: {query_params}"
 
         for attempt in range(retries):
             try:
@@ -276,7 +281,7 @@ class GitHubClient:
                         self.mark_credential_limited(service, credential, response_headers, reason, reason)
 
                 if code == 429 or code >= 500:
-                    last_error = ConnectionError(f"HTTP {code} error: {reason}")
+                    last_error = ConnectionError(f"HTTP {code} error: {reason} | {request_context}")
                 elif code == 404:
                     raise FileNotFoundError(f"File not found (HTTP {code}), url: {url}")
                 elif code in (401, 403):
@@ -284,12 +289,12 @@ class GitHubClient:
                 else:
                     raise NetworkError(f"HTTP {code} error: {reason}")
             except requests.exceptions.Timeout as e:
-                last_error = TimeoutError(f"Request timeout: {e}")
+                last_error = TimeoutError(f"Request timeout: {e} | {request_context}")
             except requests.exceptions.RequestException as e:
-                last_error = ConnectionError(f"Request error: {e}")
+                last_error = ConnectionError(f"Request error: {e} | {request_context}")
             except Exception as e:
                 if "timeout" in str(e).lower():
-                    last_error = TimeoutError(f"Request timeout: {e}")
+                    last_error = TimeoutError(f"Request timeout: {e} | {request_context}")
                 else:
                     raise NetworkError(f"Unexpected error: {e}")
 

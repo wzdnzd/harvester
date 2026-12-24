@@ -18,8 +18,10 @@ Key Features:
 
 import asyncio
 import functools
+import inspect
 import random
 import time
+import urllib.parse
 from abc import ABC, abstractmethod
 from typing import Callable, Tuple, Type
 
@@ -31,6 +33,55 @@ logger = get_logger(LogCategory.RETRY)
 # ============================================================================
 # Core Retry Algorithms and Utilities
 # ============================================================================
+
+
+def format_request_url(url: str) -> str:
+    """Return a log-safe endpoint without query values or embedded credentials."""
+    if not isinstance(url, str) or not url:
+        return ""
+
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        hostname = parsed.hostname or ""
+        if ":" in hostname:
+            hostname = f"[{hostname}]"
+        port = f":{parsed.port}" if parsed.port else ""
+        path = parsed.path or "/"
+        return f"{parsed.scheme}://{hostname}{port}{path}"
+    except (TypeError, ValueError):
+        return "<invalid URL>"
+
+
+def request_query_param_count(url: str) -> int:
+    """Count query parameters without exposing their names or values in logs."""
+    if not isinstance(url, str) or not url:
+        return 0
+    try:
+        return len(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True))
+    except (TypeError, ValueError):
+        return 0
+
+
+def request_url_from_call(func: Callable, args: tuple, kwargs: dict) -> str:
+    """Extract the URL argument from a decorated function invocation."""
+    try:
+        bound = inspect.signature(func).bind_partial(*args, **kwargs)
+        url = bound.arguments.get("url")
+    except (TypeError, ValueError):
+        url = kwargs.get("url")
+    return url if isinstance(url, str) else ""
+
+
+def _retry_error_message(func: Callable, args: tuple, kwargs: dict, error: Exception) -> str:
+    message = f"{func.__name__} failed: {error}"
+    raw_url = request_url_from_call(func, args, kwargs)
+    url = format_request_url(raw_url)
+    if url:
+        message += f" | Request URL: {url}"
+        query_params = request_query_param_count(raw_url)
+        if query_params:
+            message += f" | Query Params: {query_params}"
+    return message
 
 
 class RetryCore:
@@ -236,11 +287,15 @@ def with_retry(
                         actual_delay = RetryCore.calculate_delay(attempt, delay, backoff_factor, max_delay, jitter)
 
                         logger.warning(
-                            f"Attempt {attempt + 1}/{max_attempts} failed: {e}. " f"Retrying in {actual_delay:.2f}s..."
+                            f"Attempt {attempt + 1}/{max_attempts} failed: "
+                            f"{_retry_error_message(func, args, kwargs, e)}. Retrying in {actual_delay:.2f}s..."
                         )
                         time.sleep(actual_delay)
                     else:
-                        logger.error(f"All {max_attempts} attempts failed. Last error: {e}")
+                        logger.error(
+                            f"All {max_attempts} attempts failed. "
+                            f"Last error: {_retry_error_message(func, args, kwargs, e)}"
+                        )
 
             # Re-raise the last exception if all attempts failed
             raise last_exception
@@ -259,11 +314,15 @@ def with_retry(
                         actual_delay = RetryCore.calculate_delay(attempt, delay, backoff_factor, max_delay, jitter)
 
                         logger.warning(
-                            f"Attempt {attempt + 1}/{max_attempts} failed: {e}. " f"Retrying in {actual_delay:.2f}s..."
+                            f"Attempt {attempt + 1}/{max_attempts} failed: "
+                            f"{_retry_error_message(func, args, kwargs, e)}. Retrying in {actual_delay:.2f}s..."
                         )
                         await asyncio.sleep(actual_delay)
                     else:
-                        logger.error(f"All {max_attempts} attempts failed. Last error: {e}")
+                        logger.error(
+                            f"All {max_attempts} attempts failed. "
+                            f"Last error: {_retry_error_message(func, args, kwargs, e)}"
+                        )
 
             # Re-raise the last exception if all attempts failed
             raise last_exception

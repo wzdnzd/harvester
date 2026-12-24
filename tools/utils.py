@@ -5,6 +5,7 @@ Utility functions for the search engine.
 """
 
 import functools
+import inspect
 import logging
 import re
 import traceback
@@ -13,6 +14,27 @@ from typing import Any, Callable, TypeVar
 from constant.system import PROVIDER_SERVICE_PREFIX
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+def _safe_argument_context(func: Callable, args: tuple, kwargs: dict) -> dict:
+    """Expose safe diagnostic arguments without logging headers, bodies, or credentials."""
+    context: dict = {
+        "function": func.__name__,
+        "module": func.__module__,
+        "args_count": len(args),
+    }
+    url = kwargs.get("url")
+    if not isinstance(url, str):
+        try:
+            url = inspect.signature(func).bind_partial(*args, **kwargs).arguments.get("url")
+        except (TypeError, ValueError):
+            url = None
+    if isinstance(url, str) and url:
+        context["url"] = url
+    for name in ("retries", "timeout"):
+        if name in kwargs:
+            context[name] = kwargs[name]
+    return context
 
 
 def handle_exceptions(
@@ -43,11 +65,7 @@ def handle_exceptions(
                 return func(*args, **kwargs)
             except exception_types as e:
                 # Extract context information
-                context = {
-                    "function": func.__name__,
-                    "module": func.__module__,
-                    "args_count": len(args),
-                }
+                context = _safe_argument_context(func, args, kwargs)
 
                 # Log the exception
                 log_message = f"Exception in {func.__name__}: {str(e)}"
