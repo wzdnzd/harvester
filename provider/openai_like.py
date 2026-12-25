@@ -142,7 +142,25 @@ class OpenAILikeProvider(AIBaseProvider):
             return []
 
         result = json.loads(content)
-        return [trim(x.get("id", "")) for x in result.get("data", [])]
+        if isinstance(result, list):
+            items = result
+        elif isinstance(result, dict):
+            items = result.get("models")
+            if not isinstance(items, list):
+                items = result.get("data", [])
+        else:
+            items = []
+
+        if not isinstance(items, list):
+            return []
+
+        return [
+            model
+            for item in items
+            if isinstance(item, dict)
+            for model in (trim(item.get("id", "")) or trim(item.get("slug", "")),)
+            if model
+        ]
 
     def inspect(self, token: str, address: str = "", endpoint: str = "") -> List[str]:
         """List available models from OpenAI-like API."""
